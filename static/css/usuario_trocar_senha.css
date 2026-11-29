@@ -1,0 +1,420 @@
+/* ========================================================================
+   TROCAR SENHA (USUÁRIO) — namespace exclusivo .usr-pwd-*
+   ======================================================================== */
+
+.usr-pwd-page {
+  width: 100%;
+  max-width: 600px;
+  margin: 0 auto;
+}
+
+.usr-pwd-hidden {
+  display: none !important;
+}
+
+/* --- NAVEGAÇÃO DE RETORNO --- */
+.usr-pwd-topbar {
+  margin-bottom: 0.85rem;
+}
+
+.usr-pwd-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 36px;
+  padding: 0.35rem 0.65rem;
+  border-radius: 10px;
+  color: var(--texto-apoio);
+  font-size: 0.84rem;
+  font-weight: 700;
+  text-decoration: none;
+  transition: background-color 0.16s ease, color 0.16s ease;
+}
+
+.usr-pwd-back:hover,
+.usr-pwd-back:focus-visible {
+  background: var(--bege-secao);
+  color: var(--azul-escuro);
+  outline: none;
+}
+
+.usr-pwd-back:focus-visible {
+  box-shadow: 0 0 0 3px rgba(255, 98, 0, 0.2);
+}
+
+/* --- CARD PRINCIPAL --- */
+.usr-pwd-card {
+  overflow: hidden;
+  border: 1px solid var(--bege-areia);
+  border-radius: 18px;
+  background: var(--bege-card);
+  box-shadow: var(--box-shadow-subtle);
+}
+
+.usr-pwd-header {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.9rem;
+  padding: 1.35rem 1.35rem 1.2rem;
+  background: linear-gradient(135deg, var(--azul-escuro), var(--azul-medio));
+  color: #FFFFFF;
+}
+
+.usr-pwd-header-icon {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  flex-shrink: 0;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 13px;
+  background: rgba(255, 255, 255, 0.12);
+  color: var(--laranja-destaque);
+  font-size: 1.35rem;
+}
+
+.usr-pwd-header-text {
+  min-width: 0;
+  flex: 1;
+}
+
+.usr-pwd-title {
+  margin: 0;
+  color: #FFFFFF;
+  font-size: 1.15rem;
+  font-weight: 800;
+  line-height: 1.25;
+}
+
+.usr-pwd-subtitle {
+  margin: 0.3rem 0 0;
+  color: rgba(255, 255, 255, 0.78);
+  font-size: 0.8rem;
+  line-height: 1.45;
+  word-break: break-word;
+}
+
+.usr-pwd-subtitle strong {
+  color: #FFFFFF;
+}
+
+.usr-pwd-body {
+  padding: 1.35rem;
+}
+
+/* --- ALERTAS DE ERRO GERAL --- */
+.usr-pwd-alert {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  margin-bottom: 1.15rem;
+  padding: 0.8rem 0.95rem;
+  border: 1px solid rgba(220, 53, 69, 0.28);
+  border-radius: 12px;
+  background: rgba(220, 53, 69, 0.08);
+  color: #B02A37;
+  font-size: 0.82rem;
+  font-weight: 600;
+  line-height: 1.45;
+}
+
+.usr-pwd-alert > i {
+  flex-shrink: 0;
+  margin-top: 0.1rem;
+  font-size: 1rem;
+  color: #DC3545;
+}
+
+.usr-pwd-alert-content .errorlist {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.usr-pwd-alert-content .errorlist li + li {
+  margin-top: 0.25rem;
+}
+
+/* --- FORMULÁRIO E CAMPOS --- */
+.usr-pwd-form {
+  display: flex;
+  flex-direction: column;
+  gap: 1.1rem;
+}
+
+.usr-pwd-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.42rem;
+}
+
+.usr-pwd-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin: 0;
+  color: var(--azul-escuro);
+  font-size: 0.84rem;
+  font-weight: 700;
+}
+
+.usr-pwd-required {
+  color: var(--laranja-destaque);
+}
+
+.usr-pwd-input-group {
+  display: flex;
+  align-items: center;
+  min-height: 46px;
+  padding: 0 0.35rem 0 0.85rem;
+  border: 1px solid var(--bege-areia);
+  border-radius: 12px;
+  background: #FFFFFF;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.usr-pwd-input-group:focus-within {
+  border-color: var(--laranja-destaque);
+  box-shadow: 0 0 0 3px rgba(255, 98, 0, 0.14);
+}
+
+.usr-pwd-has-error .usr-pwd-input-group {
+  border-color: rgba(220, 53, 69, 0.55);
+}
+
+.usr-pwd-has-error .usr-pwd-input-group:focus-within {
+  border-color: #DC3545;
+  box-shadow: 0 0 0 3px rgba(220, 53, 69, 0.14);
+}
+
+.usr-pwd-input-icon {
+  flex-shrink: 0;
+  margin-right: 0.55rem;
+  color: var(--texto-apoio);
+  font-size: 0.95rem;
+}
+
+.usr-pwd-input {
+  flex: 1;
+  min-width: 0;
+  padding: 0.55rem 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--texto-escuro);
+  font-size: 0.9rem;
+}
+
+.usr-pwd-input::placeholder {
+  color: #9CA3AF;
+}
+
+.usr-pwd-toggle {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  flex-shrink: 0;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--texto-apoio);
+  font-size: 1rem;
+  cursor: pointer;
+  transition: background-color 0.16s ease, color 0.16s ease;
+}
+
+.usr-pwd-toggle:hover,
+.usr-pwd-toggle:focus-visible {
+  background: var(--bege-secao);
+  color: var(--azul-escuro);
+  outline: none;
+}
+
+.usr-pwd-toggle:focus-visible {
+  box-shadow: 0 0 0 2px rgba(255, 98, 0, 0.25);
+}
+
+.usr-pwd-errors .errorlist {
+  margin: 0.15rem 0 0;
+  padding: 0;
+  list-style: none;
+  color: #B02A37;
+  font-size: 0.78rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.usr-pwd-errors .errorlist li + li {
+  margin-top: 0.2rem;
+}
+
+/* --- CHECKLIST DE REQUISITOS DA SENHA --- */
+.usr-pwd-rules {
+  margin-top: 0.3rem;
+  padding: 0.75rem 0.9rem;
+  border: 1px solid var(--bege-areia);
+  border-radius: 12px;
+  background: var(--bege-secao);
+}
+
+.usr-pwd-rules-title {
+  display: block;
+  margin-bottom: 0.45rem;
+  color: var(--texto-apoio);
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.usr-pwd-rules-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.usr-pwd-rule {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  color: var(--texto-apoio);
+  font-size: 0.78rem;
+  font-weight: 600;
+  line-height: 1.35;
+  transition: color 0.16s ease;
+}
+
+.usr-pwd-rule > i {
+  flex-shrink: 0;
+  font-size: 0.82rem;
+}
+
+.usr-pwd-rule.usr-pwd-rule-valid {
+  color: #157347;
+}
+
+.usr-pwd-rule.usr-pwd-rule-valid > i {
+  color: #198754;
+}
+
+.usr-pwd-rule.usr-pwd-rule-invalid {
+  color: #B02A37;
+}
+
+.usr-pwd-rule.usr-pwd-rule-invalid > i {
+  color: #DC3545;
+}
+
+/* --- AÇÕES DO FORMULÁRIO --- */
+.usr-pwd-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.65rem;
+  margin-top: 0.35rem;
+  padding-top: 1rem;
+  border-top: 1px dashed var(--bege-areia);
+}
+
+.usr-pwd-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0.55rem 1.15rem;
+  border: 1px solid transparent;
+  border-radius: 11px;
+  font-size: 0.86rem;
+  font-weight: 700;
+  line-height: 1;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease, color 0.18s ease;
+}
+
+.usr-pwd-btn:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(255, 98, 0, 0.24);
+}
+
+.usr-pwd-btn-cancel {
+  border-color: var(--bege-areia);
+  background: #FFFFFF;
+  color: var(--texto-apoio);
+}
+
+.usr-pwd-btn-cancel:hover,
+.usr-pwd-btn-cancel:focus-visible {
+  border-color: #D6CAB4;
+  background: var(--bege-secao);
+  color: var(--azul-escuro);
+}
+
+.usr-pwd-btn-submit {
+  border-color: var(--laranja-destaque);
+  background: var(--laranja-destaque);
+  color: #FFFFFF;
+}
+
+.usr-pwd-btn-submit:hover:not(:disabled),
+.usr-pwd-btn-submit:focus-visible:not(:disabled) {
+  border-color: var(--laranja-hover);
+  background: var(--laranja-hover);
+  color: #FFFFFF;
+  box-shadow: 0 4px 12px rgba(255, 98, 0, 0.24);
+}
+
+.usr-pwd-btn-submit:disabled {
+  opacity: 0.78;
+  cursor: not-allowed;
+}
+
+.usr-pwd-btn-label,
+.usr-pwd-btn-loading {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+/* --- RESPONSIVIDADE --- */
+@media (max-width: 575.98px) {
+  .usr-pwd-header {
+    padding: 1.15rem 1rem 1rem;
+  }
+
+  .usr-pwd-header-icon {
+    width: 40px;
+    height: 40px;
+    font-size: 1.15rem;
+  }
+
+  .usr-pwd-title {
+    font-size: 1.05rem;
+  }
+
+  .usr-pwd-body {
+    padding: 1.05rem 1rem;
+  }
+
+  .usr-pwd-actions {
+    flex-direction: column-reverse;
+  }
+
+  .usr-pwd-actions .usr-pwd-btn {
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .usr-pwd-back,
+  .usr-pwd-input-group,
+  .usr-pwd-toggle,
+  .usr-pwd-rule,
+  .usr-pwd-btn {
+    transition: none;
+  }
+}

@@ -10,7 +10,7 @@
   <meta name="description" content="FindLog: feed de achados e perdidos da sua instituição.">
   <meta name="author" content="Primeira Classe Team Dev">
 
-  <title>{% block title %}{% endblock %} | FindLog</title>
+  <title>{% block title %}Feed{% endblock %} | FindLog</title>
 
   <!-- Favicons -->
   <link rel="icon" type="image/png" href="{% static 'img/findlog_32x32.jpg' %}">
@@ -27,65 +27,75 @@
   <!-- Bootstrap + identidade visual do sistema -->
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
   <link rel="stylesheet" href="{% static 'css/servidor.css' %}">
-  <link rel="stylesheet" href="{% static 'css/usuario_feed.css' %}?v=20261117">
+  <link rel="stylesheet" href="{% static 'css/usuario_feed.css' %}?v=20261129">
 
-{% block css %}{% endblock %}
-
-  <!-- ====================================================================
-       FEED SOCIAL DO USUÁRIO — namespace .usr-*
-       ==================================================================== -->
-
+  {% block css %}{% endblock %}
 </head>
 
 <body class="usr-body d-flex flex-column min-vh-100"
       data-instituicao="{{ request.session.instituicao_cnpj|default:'' }}">
 
+  {% with url_name=request.resolver_match.url_name|default:'' instituicao_nome=request.session.instituicao_nome|default:"Minha instituição" %}
+
   <!-- ====================================================================
        CABEÇALHO SUPERIOR
        ==================================================================== -->
-      <header class="app-header">
-      <div class="container-fluid px-3 px-lg-4 h-100">
-        <div class="d-flex align-items-center h-100 position-relative">
+  <header class="app-header">
+    <div class="container-fluid px-3 px-lg-4 h-100">
+      <div class="d-flex align-items-center h-100 position-relative">
 
-          <!-- Logo à esquerda -->
-          <a href="{% url 'usuario_feed' %}" class="app-brand"
-            aria-label="FindLog — feed de achados e perdidos">
-            <span class="brand-icon-wrapper">
-              <i class="bi bi-search"></i>
+        <!-- Logo à esquerda -->
+        <a href="{% url 'usuario_feed' %}" class="app-brand"
+           aria-label="FindLog — feed de achados e perdidos">
+          <span class="brand-icon-wrapper">
+            <i class="bi bi-search"></i>
+          </span>
+          <div class="d-flex flex-column">
+            <span class="lh-1">Find<span style="color: var(--laranja-destaque);">Log</span></span>
+            <span class="text-white-50 small fw-medium"
+                  style="font-size: 0.65rem; letter-spacing: 0.05em;">
+              Usuário
             </span>
-            <div class="d-flex flex-column">
-              <span class="lh-1">Find<span style="color: var(--laranja-destaque);">Log</span></span>
-              <span class="text-white-50 small fw-medium"
-                    style="font-size: 0.65rem; letter-spacing: 0.05em;">
-                Usuário
-              </span>
-            </div>
+          </div>
+        </a>
+
+        <!-- Menu centralizado (Desktop) -->
+        <nav class="d-none d-lg-flex align-items-center gap-2
+                    position-absolute top-50 start-50 translate-middle"
+             aria-label="Navegação principal">
+
+          <a href="{% url 'usuario_feed' %}"
+             class="desktop-nav-link {% if url_name == 'usuario_feed' %}active{% endif %}"
+             {% if url_name == 'usuario_feed' %}aria-current="page"{% endif %}>
+            <i class="bi bi-house-door-fill"></i> Feed
           </a>
 
-          <!-- Menu centralizado -->
-          <nav class="d-none d-lg-flex align-items-center gap-2
-                      position-absolute top-50 start-50 translate-middle"
-              aria-label="Navegação principal">
+          <a href="{% url 'minhas_reivindicacoes' %}"
+             class="desktop-nav-link {% if url_name == 'minhas_reivindicacoes' %}active{% endif %}"
+             {% if url_name == 'minhas_reivindicacoes' %}aria-current="page"{% endif %}>
+            <i class="bi bi-folder-check"></i> Reivindicações
+          </a>
 
-            <a href="{% url 'usuario_feed' %}"
-              class="desktop-nav-link usr-view-feed-link active"
-              aria-current="page">
-              <i class="bi bi-house-door-fill"></i> Feed
-            </a>
+          <a href="{% url 'usuario_meu_perfil' %}"
+             class="desktop-nav-link {% if url_name == 'usuario_meu_perfil' %}active{% endif %}"
+             {% if url_name == 'usuario_meu_perfil' %}aria-current="page"{% endif %}>
+            <i class="bi bi-person-circle"></i> Perfil
+          </a>
+        </nav>
 
-            <a href="#" class="desktop-nav-link">
-              <i class="bi bi-folder-check"></i> Reivindicações
-            </a>
+        <!-- Logout à direita (Desktop) -->
+        <form method="post" action="{% url 'logout' %}"
+              class="ms-auto d-none d-lg-inline-flex align-items-center">
+          {% csrf_token %}
+          <button type="submit" class="desktop-nav-link usr-header-logout" aria-label="Sair da conta">
+            <i class="bi bi-box-arrow-right"></i>
+            <span>Sair</span>
+          </button>
+        </form>
 
-            <a href="#" class="desktop-nav-link">
-              <i class="bi bi-person-circle"></i> Perfil
-            </a>
-
-          </nav>
-
-        </div>
       </div>
-    </header>
+    </div>
+  </header>
 
   <!-- ====================================================================
        MENSAGENS DO DJANGO
@@ -119,13 +129,12 @@
        ==================================================================== -->
   <main class="flex-grow-1">
     <div class="usr-shell">
-      {% with instituicao_nome=request.session.instituicao_nome|default:"Minha instituição" %}
       <div class="usr-layout">
 
         <!-- ================================================================
              COLUNA ESQUERDA — PERFIL, NAVEGAÇÃO E CATEGORIAS
              ================================================================ -->
-        <aside class="usr-aside-left" aria-label="Perfil e filtros">
+        <aside class="usr-aside-left" aria-label="Perfil e navegação">
           <section class="usr-side-card usr-profile-card">
             <div class="usr-avatar usr-avatar-lg usr-profile-avatar">
               {% if request.session.foto_url %}
@@ -144,43 +153,60 @@
             </span>
           </section>
 
-          <nav class="usr-side-card usr-menu" aria-label="Seções do feed">
-            <button type="button" class="usr-menu-item active" data-view="feed">
+          <nav class="usr-side-card usr-menu" aria-label="Seções do usuário">
+            <a href="{% url 'usuario_feed' %}"
+               class="usr-menu-item {% if url_name == 'usuario_feed' %}active{% endif %}"
+               {% if url_name == 'usuario_feed' %}aria-current="page"{% endif %}>
               <i class="bi bi-house-door-fill"></i>
-              Feed
-              <span class="usr-menu-count" id="menuFeedCount">{{ itens|length }}</span>
-            </button>
-            <!-- <button type="button" class="usr-menu-item" data-view="saved">
-              <i class="bi bi-bookmark"></i>
-              Itens salvos
-              <span class="usr-menu-count" id="menuSaved">0</span>
-            </button> -->
-            <a href="#" class="usr-menu-item" title="Disponível em breve">
+              <span>Feed</span>
+              {% if url_name == 'usuario_feed' %}
+                <span class="usr-menu-count" id="menuFeedCount">{% if total_itens is not None %}{{ total_itens }}{% elif page_obj %}{{ page_obj.paginator.count }}{% else %}{{ itens|length }}{% endif %}</span>
+              {% endif %}
+            </a>
+
+            <a href="{% url 'minhas_reivindicacoes' %}"
+               class="usr-menu-item {% if url_name == 'minhas_reivindicacoes' %}active{% endif %}"
+               {% if url_name == 'minhas_reivindicacoes' %}aria-current="page"{% endif %}
+               title="Disponível em breve">
               <i class="bi bi-folder-check"></i>
-              Reivindicações
+              <span>Reivindicações</span>
             </a>
-            <a href="#" class="usr-menu-item" title="Disponível em breve">
+
+            <a href="{% url 'usuario_meu_perfil' %}"
+               class="usr-menu-item {% if url_name == 'usuario_meu_perfil' %}active{% endif %}"
+               {% if url_name == 'usuario_meu_perfil' %}aria-current="page"{% endif %}
+               title="Disponível em breve">
               <i class="bi bi-person"></i>
-              Meu perfil
+              <span>Meu perfil</span>
             </a>
+
+            <form method="post" action="{% url 'logout' %}" class="usr-menu-logout-form">
+              {% csrf_token %}
+              <button type="submit" class="usr-menu-item usr-menu-item-logout">
+                <i class="bi bi-box-arrow-right"></i>
+                <span>Sair</span>
+              </button>
+            </form>
           </nav>
 
-          <section class="usr-side-card usr-cat-card" aria-label="Filtrar por categoria">
-            <div class="usr-cat-head">
-              <h2 class="usr-side-title">Categorias</h2>
-              <button type="button" class="usr-cat-clear" id="categoryClear" disabled>Limpar</button>
-            </div>
-            <div class="usr-cat-list" id="categoryList"></div>
-          </section>
+          {% if url_name == 'usuario_feed' or not url_name %}
+            <section class="usr-side-card usr-cat-card" aria-label="Filtrar por categoria">
+              <div class="usr-cat-head">
+                <h2 class="usr-side-title">Categorias</h2>
+                <button type="button" class="usr-cat-clear" id="categoryClear" disabled>Limpar</button>
+              </div>
+              <div class="usr-cat-list" id="categoryList"></div>
+            </section>
+          {% endif %}
         </aside>
 
         <!-- ================================================================
-             COLUNA CENTRAL — BUSCA, FILTROS E PUBLICAÇÕES
+             COLUNA CENTRAL — ÁREA DINÂMICA DAS PÁGINAS DO USUÁRIO
              ================================================================ -->
         <div class="usr-main">
+          {% block conteudo %}
 
           <!-- Resumo mobile -->
-           {% block conteudo %}
           <section class="usr-mobile-hero" aria-label="Resumo da conta">
             <div class="usr-avatar usr-avatar-md">
               {% if request.session.foto_url %}
@@ -227,9 +253,10 @@
             </div>
 
             <div class="usr-composer-tools">
-              <div class="usr-chips" id="statusChips" role="group" aria-label="Filtrar por status"></div>
-
-              <label for="feedSort" class="visually-hidden">Ordenar publicações</label>
+              <label for="feedSort" class="usr-tools-label">
+                <i class="bi bi-sort-down" aria-hidden="true"></i>
+                Ordenar por
+              </label>
               <select id="feedSort" class="usr-sort-select">
                 <option value="recent">Mais recentes</option>
                 <option value="old">Mais antigos</option>
@@ -241,13 +268,6 @@
               <div class="usr-chips" id="mobileCategoryChips" role="group" aria-label="Filtrar por categoria"></div>
             </div>
           </section>
-
-          <!-- Aviso de itens salvos -->
-          <div class="usr-saved-banner usr-hidden" id="savedBanner" role="status">
-            <i class="bi bi-bookmark-fill"></i>
-            <span>Mostrando apenas os itens que você salvou.</span>
-            <button type="button" data-view="feed">Ver todos</button>
-          </div>
 
           <!-- Cabeçalho do feed -->
           <div class="usr-feed-head">
@@ -262,12 +282,19 @@
             </div>
             <span class="usr-count-pill" id="feedCount" aria-live="polite">
               <i class="bi bi-collection"></i>
-              {{ itens|length }} {% if itens|length == 1 %}item{% else %}itens{% endif %}
+              {% if total_itens is not None %}{{ total_itens }}{% elif page_obj %}{{ page_obj.paginator.count }}{% else %}{{ itens|length }}{% endif %}
+              {% if total_itens == 1 or page_obj.paginator.count == 1 or itens|length == 1 and total_itens is None and not page_obj %}item{% else %}itens{% endif %}
             </span>
           </div>
 
           <!-- Publicações -->
-          <section class="usr-feed" id="feedGrid" aria-label="Publicações de itens da instituição">
+          <section class="usr-feed"
+                   id="feedGrid"
+                   aria-label="Publicações de itens da instituição"
+                   data-feed-url="{% url 'usuario_feed' %}"
+                   data-has-next="{% if page_obj.has_next or has_next %}true{% else %}false{% endif %}"
+                   data-next-page="{% if page_obj.has_next %}{{ page_obj.next_page_number }}{% elif has_next and next_page %}{{ next_page }}{% endif %}"
+                   data-total-itens="{% if total_itens is not None %}{{ total_itens }}{% elif page_obj %}{{ page_obj.paginator.count }}{% else %}{{ itens|length }}{% endif %}">
             {% for item in itens %}
               <article class="usr-post{% if request.session.instituicao_cnpj and item.instituicao.cnpj != request.session.instituicao_cnpj %} usr-hidden{% endif %}"
                        id="item-{{ item.codigo }}"
@@ -277,8 +304,7 @@
                        data-codigo="{{ item.codigo }}"
                        data-nome="{{ item.nome|default:'Item sem identificação' }}"
                        data-local="{{ item.local.nome|default:'Local não informado' }}"
-                       data-timestamp="{{ item.data_registro|date:'U' }}"
-                       data-search="{{ item.nome|default:''|striptags }} {{ item.codigo|default:'' }} {{ item.categoria.nome|default:''|striptags }} {{ item.local.nome|default:''|striptags }} {{ item.marca_ou_modelo|default:''|striptags }} {{ item.cor|default:''|striptags }} {{ item.material|default:''|striptags }} {{ item.descricao|default:''|striptags }} {{ item.instituicao.nome|default:''|striptags }}">
+                       data-timestamp="{{ item.data_registro|date:'U' }}">
 
                 <!-- Autor da publicação -->
                 <header class="usr-post-head">
@@ -334,7 +360,7 @@
                   {% endif %}
                 </div>
 
-                <!-- Foto do item (o placeholder fica atrás e cobre falhas de carregamento) -->
+                <!-- Foto do item -->
                 <div class="usr-post-media">
                   <div class="usr-post-media-placeholder" aria-hidden="true">
                     <i class="bi bi-image"></i>
@@ -402,13 +428,6 @@
                     <span>É meu, quero reivindicar</span>
                   </button>
 
-                  <button type="button" class="usr-action usr-action-save" data-save
-                          data-codigo="{{ item.codigo }}" aria-pressed="false"
-                          aria-label="Salvar {{ item.nome|default:'este item' }}">
-                    <i class="bi bi-bookmark"></i>
-                    <span>Salvar</span>
-                  </button>
-
                   <button type="button" class="usr-action usr-action-icon" data-share
                           data-codigo="{{ item.codigo }}"
                           aria-label="Compartilhar {{ item.nome|default:'este item' }}">
@@ -433,12 +452,87 @@
             </div>
           </section>
 
-        
-        {% endblock %} 
+          <!-- Sentinela de paginação infinita -->
+          <div id="feedInfiniteSentinel"
+               class="usr-feed-sentinel{% if not page_obj.has_next and not has_next %} usr-hidden{% endif %}"
+               aria-hidden="true">
+            <div class="spinner-border spinner-border-sm text-secondary" role="status">
+              <span class="visually-hidden">Carregando mais itens...</span>
+            </div>
+            <span>Carregando mais itens...</span>
+          </div>
+
+          <!-- Dados agregados de categorias do servidor -->
+          {% if categorias_data %}
+            {{ categorias_data|json_script:"feedCategoriasData" }}
+          {% else %}
+            <script id="feedCategoriasData" type="application/json">[]</script>
+          {% endif %}
+
+          <!-- Modal de reivindicação -->
+          <div class="modal fade" id="claimModal" tabindex="-1" aria-labelledby="claimModalTitle" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+              <div class="modal-content usr-modal">
+                <div class="modal-header">
+                  <h2 class="modal-title" id="claimModalTitle">
+                    <i class="bi bi-person-raised-hand"></i>
+                    Reivindicar item
+                  </h2>
+                  <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+                </div>
+
+                <div class="modal-body">
+                  <p class="usr-claim-label">Item selecionado</p>
+
+                  <div class="usr-claim-item">
+                    <p class="usr-claim-name" id="claimItemName">Item</p>
+                    <div class="usr-claim-meta">
+                      <span class="usr-claim-code" id="claimItemCode">#—</span>
+                      <span class="usr-claim-local">
+                        <i class="bi bi-geo-alt-fill"></i>
+                        <span id="claimItemLocal">Local não informado</span>
+                      </span>
+                    </div>
+                  </div>
+
+                  <p class="usr-claim-text">
+                    A reivindicação é feita presencialmente no setor de achados e perdidos.
+                    Siga os passos abaixo para retirar o item.
+                  </p>
+
+                  <ul class="usr-claim-steps">
+                    <li class="usr-claim-step">
+                      <span class="usr-step-num">1</span>
+                      <span>Vá até <strong id="claimItemInstitution">a instituição</strong> com um documento com foto.</span>
+                    </li>
+                    <li class="usr-claim-step">
+                      <span class="usr-step-num">2</span>
+                      <span>Informe o código <strong id="claimItemCodeInline">#—</strong> no setor responsável.</span>
+                    </li>
+                    <li class="usr-claim-step">
+                      <span class="usr-step-num">3</span>
+                      <span>Descreva detalhes do item para a equipe confirmar que ele é seu.</span>
+                    </li>
+                  </ul>
+                </div>
+
+                <div class="modal-footer">
+                  <button type="button" class="btn btn-secondary-custom flex-grow-1" data-bs-dismiss="modal">
+                    Entendi
+                  </button>
+                  <button type="button" class="btn btn-primary-custom flex-grow-1" id="claimCopyCode">
+                    <i class="bi bi-clipboard"></i>
+                    Copiar código
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {% endblock %}
         </div>
 
       </div>
-      {% endwith %}
     </div>
   </main>
 
@@ -446,89 +540,39 @@
        NAVEGAÇÃO INFERIOR (MOBILE)
        ==================================================================== -->
   <nav class="mobile-bottom-nav usr-bottom-nav d-lg-none" aria-label="Navegação inferior">
-    <a href="{% url 'usuario_feed' %}" class="bottom-nav-item usr-view-feed-link active" aria-current="page">
+    <a href="{% url 'usuario_feed' %}"
+       class="bottom-nav-item {% if url_name == 'usuario_feed' %}active{% endif %}"
+       {% if url_name == 'usuario_feed' %}aria-current="page"{% endif %}>
       <i class="bi bi-house-door-fill"></i>
       <span>Feed</span>
     </a>
 
-    <button type="button" class="bottom-nav-item bg-transparent border-0 p-0" data-view="saved">
-      <i class="bi bi-bookmark"></i>
-      <span>Salvos</span>
-      <span class="usr-bottom-count" id="bottomSavedCount">0</span>
-    </button>
-
-    <a href="#" class="bottom-nav-item" title="Disponível em breve">
+    <a href="{% url 'minhas_reivindicacoes' %}"
+       class="bottom-nav-item {% if url_name == 'minhas_reivindicacoes' %}active{% endif %}"
+       {% if url_name == 'minhas_reivindicacoes' %}aria-current="page"{% endif %}
+       title="Disponível em breve">
       <i class="bi bi-folder2-open"></i>
       <span>Reivindicações</span>
     </a>
 
-    <a href="#" class="bottom-nav-item" title="Disponível em breve">
+    <a href="{% url 'usuario_meu_perfil' %}"
+       class="bottom-nav-item {% if url_name == 'usuario_meu_perfil' %}active{% endif %}"
+       {% if url_name == 'usuario_meu_perfil' %}aria-current="page"{% endif %}
+       title="Disponível em breve">
       <i class="bi bi-person"></i>
       <span>Perfil</span>
     </a>
+
+    <form method="post" action="{% url 'logout' %}" class="usr-bottom-logout-form">
+      {% csrf_token %}
+      <button type="submit" class="bottom-nav-item usr-bottom-logout-btn" aria-label="Sair da conta">
+        <i class="bi bi-box-arrow-right"></i>
+        <span>Sair</span>
+      </button>
+    </form>
   </nav>
 
-  <!-- ====================================================================
-       MODAL DE REIVINDICAÇÃO
-       ==================================================================== -->
-  <div class="modal fade" id="claimModal" tabindex="-1" aria-labelledby="claimModalTitle" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
-      <div class="modal-content usr-modal">
-        <div class="modal-header">
-          <h2 class="modal-title" id="claimModalTitle">
-            <i class="bi bi-person-raised-hand"></i>
-            Reivindicar item
-          </h2>
-          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
-        </div>
-
-        <div class="modal-body">
-          <p class="usr-claim-label">Item selecionado</p>
-
-          <div class="usr-claim-item">
-            <p class="usr-claim-name" id="claimItemName">Item</p>
-            <div class="usr-claim-meta">
-              <span class="usr-claim-code" id="claimItemCode">#—</span>
-              <span class="usr-claim-local">
-                <i class="bi bi-geo-alt-fill"></i>
-                <span id="claimItemLocal">Local não informado</span>
-              </span>
-            </div>
-          </div>
-
-          <p class="usr-claim-text">
-            A reivindicação é feita presencialmente no setor de achados e perdidos.
-            Siga os passos abaixo para retirar o item.
-          </p>
-
-          <ul class="usr-claim-steps">
-            <li class="usr-claim-step">
-              <span class="usr-step-num">1</span>
-              <span>Vá até <strong id="claimItemInstitution">a instituição</strong> com um documento com foto.</span>
-            </li>
-            <li class="usr-claim-step">
-              <span class="usr-step-num">2</span>
-              <span>Informe o código <strong id="claimItemCodeInline">#—</strong> no setor responsável.</span>
-            </li>
-            <li class="usr-claim-step">
-              <span class="usr-step-num">3</span>
-              <span>Descreva detalhes do item para a equipe confirmar que ele é seu.</span>
-            </li>
-          </ul>
-        </div>
-
-        <div class="modal-footer">
-          <button type="button" class="btn btn-secondary-custom flex-grow-1" data-bs-dismiss="modal">
-            Entendi
-          </button>
-          <button type="button" class="btn btn-primary-custom flex-grow-1" id="claimCopyCode">
-            <i class="bi bi-clipboard"></i>
-            Copiar código
-          </button>
-        </div>
-      </div>
-    </div>
-  </div>
+  {% endwith %}
 
   <!-- Área de avisos rápidos -->
   <div class="usr-toast-stack" id="toastStack" aria-live="polite" aria-atomic="false"></div>
@@ -538,8 +582,7 @@
        ==================================================================== -->
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
   <script src="{% static 'js/usuario_feed.js' %}"></script>
-{% block js %}{% endblock %}
-
+  {% block js %}{% endblock %}
 
 </body>
 

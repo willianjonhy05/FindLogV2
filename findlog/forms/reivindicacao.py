@@ -123,3 +123,45 @@ class ServidorAnaliseReivindicacaoForm(forms.ModelForm):
             )
 
         return cleaned_data
+    
+
+
+class UsuarioAbrirReivindicacaoForm(forms.ModelForm):
+    class Meta:
+        model = Reivindicacao
+        fields = ["pedido", "anexos"]
+        widgets = {
+            "pedido": forms.Textarea(
+                attrs={
+                    "rows": 5,
+                    "placeholder": (
+                        "Descreva detalhes que comprovem que o item é seu "
+                        "(características internas, marca, adesivos, conteúdo, local e data aproximada em que perdeu)..."
+                    ),
+                    "required": True,
+                }
+            ),
+            "anexos": forms.ClearableFileInput(
+                attrs={
+                    "accept": "image/jpeg,image/png,image/webp,application/pdf",
+                }
+            ),
+        }
+
+    def clean_pedido(self):
+        pedido = (self.cleaned_data.get("pedido") or "").strip()
+        if len(pedido) < 15:
+            raise forms.ValidationError(
+                "Forneça uma descrição mais detalhada (mínimo de 15 caracteres) para ajudar na comprovação."
+            )
+        return pedido
+
+    def clean_anexos(self):
+        arquivo = self.cleaned_data.get("anexos")
+        if arquivo:
+            limite_mb = 5
+            if arquivo.size > limite_mb * 1024 * 1024:
+                raise forms.ValidationError(
+                    f"O arquivo anexo não pode ultrapassar {limite_mb} MB."
+                )
+        return arquivo    

@@ -1,4 +1,4 @@
-    /* --- ESTRUTURA GERAL --- */
+/* --- ESTRUTURA GERAL --- */
     .usr-shell {
       width: 100%;
       max-width: 1240px;
@@ -8,7 +8,6 @@
 
     .usr-layout {
       display: grid;
-      /* sidebar | feed — o conjunto é centralizado na tela */
       grid-template-columns: 250px minmax(0, 780px);
       justify-content: center;
       gap: 1.4rem;
@@ -22,8 +21,7 @@
       min-width: 0;
     }
 
-    .usr-aside-left,
-    .usr-aside-right {
+    .usr-aside-left {
       position: sticky;
       top: calc(var(--header-height) + 1rem);
     }
@@ -32,25 +30,19 @@
       display: none !important;
     }
 
-    .usr-nav-count {
-      display: inline-grid;
-      place-items: center;
-      min-width: 18px;
-      height: 18px;
-      margin-left: 0.15rem;
-      padding: 0 0.3rem;
-      border-radius: 999px;
-      background: var(--laranja-destaque);
-      color: #FFFFFF;
-      font-size: 0.65rem;
-      font-weight: 800;
-      line-height: 1;
+    /* --- LOGOUT NO CABEÇALHO DESKTOP --- */
+    .usr-header-logout {
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.06);
+      color: rgba(255, 255, 255, 0.85);
+      cursor: pointer;
     }
 
-    .usr-nav-btn {
-      border: 0;
-      background: transparent;
-      cursor: pointer;
+    .usr-header-logout:hover,
+    .usr-header-logout:focus-visible {
+      border-color: rgba(255, 98, 0, 0.45);
+      background: rgba(255, 98, 0, 0.14);
+      color: #FFFFFF;
     }
 
     /* --- AVATARES --- */
@@ -227,6 +219,27 @@
       font-weight: 800;
     }
 
+    .usr-menu-logout-form {
+      margin: 0.25rem 0 0;
+      padding-top: 0.25rem;
+      border-top: 1px dashed var(--bege-areia);
+    }
+
+    .usr-menu-item-logout {
+      color: var(--texto-apoio);
+    }
+
+    .usr-menu-item-logout:hover,
+    .usr-menu-item-logout:focus-visible {
+      background: rgba(220, 53, 69, 0.08);
+      color: #B02A37;
+    }
+
+    .usr-menu-item-logout:hover > i,
+    .usr-menu-item-logout:focus-visible > i {
+      color: #DC3545;
+    }
+
     /* Categorias */
     .usr-cat-card {
       padding: 1rem;
@@ -314,14 +327,6 @@
       color: var(--texto-apoio);
       font-size: 0.7rem;
       font-weight: 800;
-    }
-
-    .usr-cat-empty {
-      margin: 0;
-      padding: 0.35rem 0.2rem;
-      color: var(--texto-apoio);
-      font-size: 0.76rem;
-      line-height: 1.4;
     }
 
     /* --- HERO MOBILE --- */
@@ -467,11 +472,20 @@
     .usr-composer-tools {
       display: flex;
       align-items: center;
-      justify-content: space-between;
-      gap: 0.75rem;
+      justify-content: flex-end;
+      gap: 0.6rem;
       margin-top: 0.8rem;
       padding-top: 0.8rem;
       border-top: 1px dashed var(--bege-areia);
+    }
+
+    .usr-tools-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      color: var(--texto-apoio);
+      font-size: 0.74rem;
+      font-weight: 700;
     }
 
     .usr-chips {
@@ -523,9 +537,8 @@
 
     .usr-sort-select {
       min-height: 38px;
-      margin-left: auto;
-      max-width: 150px;
-      padding: 0.25rem 1.8rem 0.25rem 0.6rem;
+      max-width: 160px;
+      padding: 0.25rem 1.8rem 0.25rem 0.65rem;
       border: 1px solid var(--bege-areia);
       border-radius: 10px;
       background-color: #FFFFFF;
@@ -609,41 +622,22 @@
       font-size: 0.75rem;
     }
 
-    .usr-saved-banner {
-      display: flex;
-      align-items: center;
-      gap: 0.5rem;
-      margin-bottom: 0.8rem;
-      padding: 0.7rem 0.9rem;
-      border: 1px solid rgba(255, 98, 0, 0.22);
-      border-radius: 12px;
-      background: rgba(255, 98, 0, 0.06);
-      color: var(--texto-apoio);
-      font-size: 0.78rem;
-      font-weight: 600;
-    }
-
-    .usr-saved-banner i {
-      color: var(--laranja-destaque);
-    }
-
-    .usr-saved-banner button {
-      margin-left: auto;
-      padding: 0;
-      border: 0;
-      background: transparent;
-      color: var(--laranja-hover);
-      font-size: 0.76rem;
-      font-weight: 800;
-      white-space: nowrap;
-      cursor: pointer;
-    }
-
     /* --- FEED --- */
     .usr-feed {
       display: flex;
       flex-direction: column;
       gap: 0.95rem;
+    }
+
+    .usr-feed-sentinel {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      padding: 1.15rem 0.5rem;
+      color: var(--texto-apoio);
+      font-size: 0.78rem;
+      font-weight: 600;
     }
 
     .usr-post {
@@ -964,16 +958,6 @@
       box-shadow: 0 4px 12px rgba(255, 98, 0, 0.26);
     }
 
-    .usr-action-save.is-saved {
-      border-color: rgba(255, 98, 0, 0.3);
-      background: rgba(255, 98, 0, 0.08);
-      color: var(--laranja-hover);
-    }
-
-    .usr-action-save.is-saved i {
-      color: var(--laranja-destaque);
-    }
-
     .usr-action-icon {
       width: 42px;
       padding: 0;
@@ -1086,139 +1070,7 @@
       }
     }
 
-    /* --- CARTÃO DA INSTITUIÇÃO (LATERAL DIREITA) --- */
-    .usr-inst-cover {
-      position: relative;
-      height: 76px;
-      overflow: hidden;
-      background: linear-gradient(135deg, var(--azul-escuro), var(--azul-medio));
-    }
-
-    .usr-inst-cover::before {
-      content: "";
-      position: absolute;
-      top: -45px;
-      right: -20px;
-      width: 120px;
-      height: 120px;
-      border-radius: 50%;
-      background: rgba(255, 98, 0, 0.18);
-    }
-
-    .usr-inst-cover > i {
-      position: absolute;
-      right: 0.9rem;
-      bottom: 0.55rem;
-      color: rgba(255, 255, 255, 0.16);
-      font-size: 2.6rem;
-    }
-
-    .usr-inst-body {
-      position: relative;
-      z-index: 1;
-      padding: 0 1rem 1rem;
-    }
-
-    .usr-inst-avatar {
-      display: grid;
-      place-items: center;
-      width: 52px;
-      height: 52px;
-      margin-top: -26px;
-      border: 3px solid var(--bege-card);
-      border-radius: 14px;
-      background: linear-gradient(135deg, var(--laranja-destaque), var(--laranja-hover));
-      color: #FFFFFF;
-      font-size: 1.2rem;
-      font-weight: 800;
-      text-transform: uppercase;
-      box-shadow: 0 4px 10px rgba(26, 43, 69, 0.16);
-    }
-
-    .usr-inst-name {
-      margin: 0.55rem 0 0.2rem;
-      color: var(--azul-escuro);
-      font-size: 0.95rem;
-      font-weight: 800;
-      line-height: 1.3;
-    }
-
-    .usr-inst-badge {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.28rem;
-      padding: 0.25rem 0.5rem;
-      border: 1px solid rgba(26, 43, 69, 0.14);
-      border-radius: 999px;
-      background: rgba(26, 43, 69, 0.06);
-      color: var(--azul-medio);
-      font-size: 0.66rem;
-      font-weight: 700;
-    }
-
-    .usr-inst-badge i {
-      color: var(--laranja-destaque);
-    }
-
-    .usr-inst-text {
-      margin: 0.6rem 0 0.75rem;
-      color: var(--texto-apoio);
-      font-size: 0.76rem;
-      line-height: 1.5;
-    }
-
-    .usr-inst-stats {
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      padding: 0.65rem 0.25rem;
-      border: 1px solid var(--bege-areia);
-      border-radius: 12px;
-      background: var(--bege-secao);
-      text-align: center;
-    }
-
-    .usr-inst-stats > div + div {
-      border-left: 1px solid var(--bege-areia);
-    }
-
-    .usr-inst-stats strong {
-      display: block;
-      color: var(--azul-escuro);
-      font-size: 1.15rem;
-      font-weight: 800;
-      line-height: 1;
-    }
-
-    .usr-inst-stats span {
-      display: block;
-      margin-top: 0.2rem;
-      color: var(--texto-apoio);
-      font-size: 0.6rem;
-      font-weight: 700;
-      letter-spacing: 0.04em;
-      text-transform: uppercase;
-    }
-
-    .usr-side-pad {
-      padding: 1rem;
-    }
-
-    /* Passos */
-    .usr-steps {
-      display: flex;
-      flex-direction: column;
-      gap: 0.85rem;
-      margin: 0;
-      padding: 0;
-      list-style: none;
-    }
-
-    .usr-step {
-      display: flex;
-      align-items: flex-start;
-      gap: 0.6rem;
-    }
-
+    /* --- MODAL DE REIVINDICAÇÃO --- */
     .usr-step-num {
       display: grid;
       place-items: center;
@@ -1232,51 +1084,6 @@
       font-weight: 800;
     }
 
-    .usr-step p {
-      margin: 0;
-      color: var(--texto-apoio);
-      font-size: 0.77rem;
-      line-height: 1.45;
-    }
-
-    .usr-step strong {
-      display: block;
-      margin-bottom: 0.05rem;
-      color: var(--azul-escuro);
-      font-size: 0.79rem;
-      font-weight: 800;
-    }
-
-    /* Dica */
-    .usr-tip-card {
-      padding: 1rem;
-      border-left: 4px solid var(--laranja-destaque);
-    }
-
-    .usr-tip-card p {
-      margin: 0;
-      color: var(--texto-apoio);
-      font-size: 0.78rem;
-      line-height: 1.5;
-    }
-
-    .usr-tip-card strong {
-      color: var(--azul-escuro);
-    }
-
-    .usr-tip-icon {
-      display: inline-grid;
-      place-items: center;
-      width: 30px;
-      height: 30px;
-      margin-bottom: 0.45rem;
-      border-radius: 9px;
-      background: rgba(255, 98, 0, 0.1);
-      color: var(--laranja-destaque);
-      font-size: 0.95rem;
-    }
-
-    /* --- MODAL DE REIVINDICAÇÃO --- */
     .usr-modal {
       overflow: hidden;
       border: 1px solid var(--bege-areia);
@@ -1405,26 +1212,27 @@
       color: var(--azul-escuro);
     }
 
-    /* --- AJUSTES DA BOTTOM NAV --- */
+    /* --- BOTTOM NAV & LOGOUT MOBILE --- */
     .usr-bottom-nav .bottom-nav-item {
       position: relative;
     }
 
-    .usr-bottom-count {
-      position: absolute;
-      top: 4px;
-      right: calc(50% - 20px);
-      display: grid;
-      place-items: center;
-      min-width: 15px;
-      height: 15px;
-      padding: 0 0.22rem;
-      border-radius: 999px;
-      background: var(--laranja-destaque);
-      color: #FFFFFF;
-      font-size: 0.55rem;
-      font-weight: 800;
-      line-height: 1;
+    .usr-bottom-logout-form {
+      display: flex;
+      flex: 1;
+      margin: 0;
+    }
+
+    .usr-bottom-logout-btn {
+      width: 100%;
+      border: 0;
+      background: transparent;
+      cursor: pointer;
+    }
+
+    .usr-bottom-logout-btn:hover,
+    .usr-bottom-logout-btn:focus-visible {
+      color: #DC3545;
     }
 
     /* --- RESPONSIVIDADE --- */
@@ -1432,10 +1240,6 @@
       .usr-layout {
         width: auto;
         grid-template-columns: 240px minmax(0, 1fr);
-      }
-
-      .usr-aside-right {
-        display: none;
       }
     }
 
@@ -1575,15 +1379,6 @@
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
-      }
-
-      .usr-action-save {
-        width: 44px;
-        padding: 0;
-      }
-
-      .usr-action-save span {
-        display: none;
       }
 
       .usr-action-icon {

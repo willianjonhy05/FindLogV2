@@ -9,6 +9,7 @@ from ..views.usuario_views import (
     editar_meu_perfil,
     meu_perfil,
     abrir_reivindicacao,
+    usuario_cancelar_reivindicacao
 )
 
 urlpatterns = [
@@ -19,6 +20,11 @@ urlpatterns = [
         "minhas-reivindicacoes/<int:protocolo>/",
         usuario_detalhar_reivindicacao,
         name="usuario_detalhar_reivindicacao",
+    ),
+    path(        
+        "minhas-reivindicacoes/<int:protocolo>/cancelar/",
+        usuario_cancelar_reivindicacao,
+        name="usuario_cancelar_reivindicacao",
     ),
     path("meu-perfil/", meu_perfil, name="usuario_meu_perfil"),
     path("meu-perfil/editar/", editar_meu_perfil, name="usuario_editar_meu_perfil"),

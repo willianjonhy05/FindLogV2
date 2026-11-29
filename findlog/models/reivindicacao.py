@@ -20,6 +20,7 @@ class Reivindicacao(models.Model):
         APROVADA = 3, "Aprovada"
         REJEITADA = 4, "Rejeitada"
         CONCLUIDA = 5, "Concluída"
+        CANCELADA = 6, "Cancelada"
 
     protocolo = models.BigAutoField(primary_key=True)
     data = models.DateTimeField("Data da solicitação", auto_now_add=True)

@@ -72,13 +72,6 @@
             </div>
           </section>
 
-          <!-- Aviso de itens salvos -->
-          <div class="usr-saved-banner usr-hidden" id="savedBanner" role="status">
-            <i class="bi bi-bookmark-fill"></i>
-            <span>Mostrando apenas os itens que você salvou.</span>
-            <button type="button" data-view="feed">Ver todos</button>
-          </div>
-
           <!-- Cabeçalho do feed -->
           <div class="usr-feed-head">
             <div>
@@ -166,8 +159,6 @@
                   </div>
 
                   <h2 class="usr-post-title">{{ item.nome|default:"Item sem identificação" }}</h2>
-
-        
                 </div>
 
                 <!-- Foto do item (o placeholder fica atrás e cobre falhas de carregamento) -->
@@ -187,18 +178,12 @@
 
                 <!-- Ações do post -->
                 <footer class="usr-post-actions">
-                  <button type="button" class="usr-action usr-action-primary" data-claim
-                          data-bs-toggle="modal" data-bs-target="#claimModal"
-                          data-nome="{{ item.nome|default:'Item sem identificação' }}"
-                          data-codigo="{{ item.codigo }}"
-                          data-local="{{ item.local.nome|default:'Local não informado' }}"
-                          data-instituicao="{{ item.instituicao.nome|default:'Instituição' }}"
-                          data-categoria="{{ item.categoria.nome|default:'Sem categoria' }}">
+                  <a href="{% url 'usuario_abrir_reivindicacao' item.uuid %}"
+                     class="usr-action usr-action-primary text-decoration-none">
                     <i class="bi bi-person-raised-hand"></i>
                     <span>É meu, quero reivindicar</span>
-                  </button>
+                  </a>
 
-               
                   <button type="button" class="usr-action usr-action-icon" data-share
                           data-codigo="{{ item.codigo }}"
                           aria-label="Compartilhar {{ item.nome|default:'este item' }}">

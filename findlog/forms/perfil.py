@@ -4,6 +4,7 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.forms import PasswordChangeForm
 from ..models import Instituicao, VinculoInstituicao, Sala, Perfil
 from ..utils import apenas_digitos, validar_cpf
+from datetime import date
 
 
 class NovoUsuarioForm(forms.ModelForm):
@@ -646,3 +647,51 @@ class ServidorEditarPerfilForm(forms.ModelForm):
             "telefone": forms.TextInput(attrs={"class": "form-control", "placeholder": "(86) 99999-9999", "id": "telefone"}),
             "foto": forms.ClearableFileInput(attrs={"class": "form-control", "accept": "image/*"}),
         }
+
+
+class UsuarioEditarPerfilForm(forms.ModelForm):
+    class Meta:
+        model = Perfil
+        fields = ["foto", "nome", "data_nascimento", "telefone"]
+        widgets = {
+            "nome": forms.TextInput(
+                attrs={
+                    "placeholder": "Seu nome completo",
+                    "maxlength": "100",
+                    "required": True,
+                }
+            ),
+            "data_nascimento": forms.DateInput(
+                format="%Y-%m-%d",
+                attrs={"type": "date"},
+            ),
+            "telefone": forms.TextInput(
+                attrs={
+                    "placeholder": "(00) 00000-0000",
+                    "maxlength": "15",
+                }
+            ),
+            "foto": forms.ClearableFileInput(
+                attrs={"accept": "image/jpeg,image/png,image/webp"},
+            ),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["nome"].required = True
+
+    def clean_nome(self):
+        nome = (self.cleaned_data.get("nome") or "").strip()
+        if not nome:
+            raise forms.ValidationError("O nome completo é obrigatório.")
+        return nome
+
+    def clean_telefone(self):
+        telefone = (self.cleaned_data.get("telefone") or "").strip()
+        return telefone or None
+
+    def clean_data_nascimento(self):
+        data_nascimento = self.cleaned_data.get("data_nascimento")
+        if data_nascimento and data_nascimento > date.today():
+            raise forms.ValidationError("A data de nascimento não pode ser futura.")
+        return data_nascimento        

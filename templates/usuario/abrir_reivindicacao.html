@@ -1,11 +1,336 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Document</title>
-</head>
-<body>
-    
-</body>
-</html>
+{% extends "usuario/base.html" %}
+{% load static %}
+
+{% block title %}Reivindicar Item | {{ item.nome }}{% endblock %}
+
+{% block css %}
+  <link rel="stylesheet" href="{% static 'css/usuario_abrir_reivindicacao.css' %}">
+{% endblock %}
+
+{% block conteudo %}
+  {% with inst_nome=instituicao_nome|default:instituicao.nome|default:"Minha instituição" %}
+  <div class="usr-opn-page">
+
+    <!-- ==================================================================
+         NAVEGAÇÃO SUPERIOR
+         ================================================================== -->
+    <div class="usr-opn-topbar">
+      <a href="{% url 'usuario_feed' %}" class="usr-opn-back">
+        <i class="bi bi-arrow-left" aria-hidden="true"></i>
+        <span>Voltar para o feed</span>
+      </a>
+
+      <button type="button"
+              class="usr-opn-term-trigger"
+              data-bs-toggle="modal"
+              data-bs-target="#avisoResponsabilidadeModal">
+        <i class="bi bi-shield-exclamation" aria-hidden="true"></i>
+        <span>Reler termo de responsabilidade</span>
+      </button>
+    </div>
+
+    <!-- ==================================================================
+         CARD RESUMO DO ITEM SELECIONADO
+         ================================================================== -->
+    <section class="usr-opn-card usr-opn-item-preview" aria-label="Item selecionado para reivindicação">
+      <div class="usr-opn-item-media">
+        <div class="usr-opn-item-placeholder" aria-hidden="true">
+          <i class="bi bi-image"></i>
+          <span>Sem foto do item</span>
+        </div>
+        {% if item.foto %}
+          <img src="{{ item.foto.url }}"
+               alt="Foto de {{ item.nome|default:'item selecionado' }}"
+               loading="lazy"
+               decoding="async"
+               onerror="this.classList.add('usr-opn-hidden');">
+        {% endif %}
+      </div>
+
+      <div class="usr-opn-item-body">
+        <div class="usr-opn-item-kicker">
+          <span class="usr-opn-item-cat">
+            <i class="bi bi-tag-fill" aria-hidden="true"></i>
+            <span>{{ item.categoria.nome|default:"Sem categoria" }}</span>
+          </span>
+          <span class="usr-opn-item-code">#{{ item.codigo }}</span>
+        </div>
+
+        <h1 class="usr-opn-item-title">{{ item.nome|default:"Item sem identificação" }}</h1>
+
+        {% if item.descricao %}
+          <p class="usr-opn-item-desc">{{ item.descricao }}</p>
+        {% endif %}
+
+        <div class="usr-opn-item-facts">
+          <span class="usr-opn-fact">
+            <i class="bi bi-geo-alt-fill" aria-hidden="true"></i>
+            <span>{{ item.local.nome|default:"Local não informado" }}</span>
+          </span>
+
+          <span class="usr-opn-fact">
+            <i class="bi bi-calendar3" aria-hidden="true"></i>
+            <span>Registrado em {{ item.data_registro|date:"d/m/Y" }}</span>
+          </span>
+
+          {% if item.cor %}
+            <span class="usr-opn-fact">
+              <i class="bi bi-palette" aria-hidden="true"></i>
+              <span>{{ item.cor }}</span>
+            </span>
+          {% endif %}
+
+          {% if item.marca_ou_modelo %}
+            <span class="usr-opn-fact">
+              <i class="bi bi-upc-scan" aria-hidden="true"></i>
+              <span>{{ item.marca_ou_modelo }}</span>
+            </span>
+          {% endif %}
+
+          {% if item.material %}
+            <span class="usr-opn-fact">
+              <i class="bi bi-layers" aria-hidden="true"></i>
+              <span>{{ item.material }}</span>
+            </span>
+          {% endif %}
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================================================================
+         FORMULÁRIO DE SOLICITAÇÃO
+         ================================================================== -->
+    <section class="usr-opn-card usr-opn-form-card" aria-labelledby="opnFormTitle">
+      <header class="usr-opn-form-header">
+        <div class="usr-opn-form-header-icon" aria-hidden="true">
+          <i class="bi bi-person-raised-hand"></i>
+        </div>
+        <div>
+          <h2 class="usr-opn-form-title" id="opnFormTitle">Solicitar reivindicação do item</h2>
+          <p class="usr-opn-form-subtitle">
+            Sua solicitação será analisada pela equipe de achados e perdidos de <strong>{{ inst_nome }}</strong>.
+          </p>
+        </div>
+      </header>
+
+      <div class="usr-opn-form-body">
+        <!-- Aviso resumo fixo no topo do formulário -->
+        <div class="usr-opn-info-banner" role="note">
+          <i class="bi bi-info-circle-fill" aria-hidden="true"></i>
+          <span>
+            Informações precisas e detalhadas agilizam a confirmação de propriedade e a liberação do item pela equipe.
+          </span>
+        </div>
+
+        <form method="post"
+              enctype="multipart/form-data"
+              novalidate
+              class="usr-opn-form"
+              id="opnClaimForm">
+          {% csrf_token %}
+
+          {% if form.non_field_errors %}
+            <div class="usr-opn-alert" role="alert">
+              <i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i>
+              <div class="usr-opn-alert-content">
+                {{ form.non_field_errors }}
+              </div>
+            </div>
+          {% endif %}
+
+          <!-- Campo 1: Descrição da reivindicação (pedido) -->
+          <div class="usr-opn-field{% if form.pedido.errors %} usr-opn-has-error{% endif %}">
+            <label for="id_pedido" class="usr-opn-label">
+              Descrição da reivindicação
+              <span class="usr-opn-required" aria-hidden="true">*</span>
+            </label>
+
+            <textarea name="pedido"
+                      id="id_pedido"
+                      rows="5"
+                      class="usr-opn-textarea"
+                      placeholder="Descreva detalhes que comprovem que este item é seu..."
+                      required
+                      aria-describedby="opnPedidoTips opnPedidoCounter{% if form.pedido.errors %} opnPedidoErrors{% endif %}"
+                      {% if form.pedido.errors %}aria-invalid="true"{% endif %}>{{ form.pedido.value|default:'' }}</textarea>
+
+            <div class="usr-opn-counter-row" id="opnPedidoCounter">
+              <span class="usr-opn-counter-hint" id="opnPedidoHint">
+                Mínimo de 15 caracteres
+              </span>
+              <span class="usr-opn-counter-badge" id="opnPedidoCount">0 / 15+</span>
+            </div>
+
+            <div class="usr-opn-tips" id="opnPedidoTips">
+              <span class="usr-opn-tips-title">
+                <i class="bi bi-lightbulb" aria-hidden="true"></i>
+                O que informar para comprovar:
+              </span>
+              <ul class="usr-opn-tips-list">
+                <li>Características internas, avarias, marcas de uso ou adesivos;</li>
+                <li>Conteúdo guardado dentro do objeto (se aplicável);</li>
+                <li>Local e data aproximada em que você percebeu a perda.</li>
+              </ul>
+            </div>
+
+            {% if form.pedido.errors %}
+              <div class="usr-opn-errors" id="opnPedidoErrors" role="alert">
+                {{ form.pedido.errors }}
+              </div>
+            {% endif %}
+          </div>
+
+          <!-- Campo 2: Anexo de comprovante (opcional) -->
+          <div class="usr-opn-field{% if form.anexos.errors %} usr-opn-has-error{% endif %}">
+            <div class="usr-opn-label-row">
+              <label for="id_anexos" class="usr-opn-label">
+                Anexo de comprovante
+              </label>
+              <span class="usr-opn-optional">Opcional</span>
+            </div>
+
+            <div class="usr-opn-upload-box">
+              <input type="file"
+                     name="anexos"
+                     id="id_anexos"
+                     accept="image/jpeg,image/png,image/webp,application/pdf"
+                     class="usr-opn-file-input"
+                     aria-describedby="opnUploadExamples{% if form.anexos.errors %} opnAnexosErrors{% endif %}"
+                     {% if form.anexos.errors %}aria-invalid="true"{% endif %}>
+
+              <label for="id_anexos" class="usr-opn-upload-trigger">
+                <span class="usr-opn-upload-icon" aria-hidden="true">
+                  <i class="bi bi-cloud-arrow-up"></i>
+                </span>
+                <span class="usr-opn-upload-text">
+                  <strong>Selecionar arquivo comprovante</strong>
+                  <small>JPG, PNG, WEBP ou PDF — máx. 5 MB</small>
+                </span>
+              </label>
+
+              <!-- Pré-visualização do arquivo selecionado -->
+              <div class="usr-opn-file-preview usr-opn-hidden" id="opnFilePreview">
+                <div class="usr-opn-file-thumb">
+                  <img id="opnFileThumbImg" src="" alt="Pré-visualização do anexo" class="usr-opn-hidden">
+                  <span id="opnFileThumbPdf" class="usr-opn-file-pdf usr-opn-hidden" aria-hidden="true">
+                    <i class="bi bi-file-earmark-pdf-fill"></i>
+                  </span>
+                </div>
+
+                <div class="usr-opn-file-meta">
+                  <strong class="usr-opn-file-name" id="opnFileName">arquivo</strong>
+                  <span class="usr-opn-file-size" id="opnFileSize">0 KB</span>
+                </div>
+
+                <button type="button"
+                        class="usr-opn-file-remove"
+                        id="opnFileClear"
+                        aria-label="Remover arquivo selecionado"
+                        title="Remover arquivo">
+                  <i class="bi bi-x-lg" aria-hidden="true"></i>
+                </button>
+              </div>
+            </div>
+
+            <p class="usr-opn-upload-examples" id="opnUploadExamples">
+              <i class="bi bi-paperclip" aria-hidden="true"></i>
+              <span>Exemplos: nota fiscal, foto antiga com o objeto, print de número de série ou comprovante de compra.</span>
+            </p>
+
+            <div class="usr-opn-errors usr-opn-hidden" id="opnFileClientError" role="alert"></div>
+
+            {% if form.anexos.errors %}
+              <div class="usr-opn-errors" id="opnAnexosErrors" role="alert">
+                {{ form.anexos.errors }}
+              </div>
+            {% endif %}
+          </div>
+
+          <!-- Botões de ação -->
+          <div class="usr-opn-actions">
+            <a href="{% url 'usuario_feed' %}" class="usr-opn-btn usr-opn-btn-cancel">
+              Cancelar
+            </a>
+
+            <button type="submit" class="usr-opn-btn usr-opn-btn-submit" id="opnSubmitBtn">
+              <span class="usr-opn-btn-label">
+                <i class="bi bi-send-check" aria-hidden="true"></i>
+                <span>Enviar reivindicação</span>
+              </span>
+              <span class="usr-opn-btn-loading usr-opn-hidden" aria-hidden="true">
+                <span class="spinner-border spinner-border-sm" role="status"></span>
+                <span>Enviando solicitação...</span>
+              </span>
+            </button>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <!-- ==================================================================
+         MODAL DE ALERTA OBRIGATÓRIO — TERMO DE RESPONSABILIDADE
+         ================================================================== -->
+    <div class="modal fade"
+         id="avisoResponsabilidadeModal"
+         data-bs-backdrop="static"
+         data-bs-keyboard="false"
+         tabindex="-1"
+         aria-labelledby="opnTermoModalTitle"
+         aria-hidden="true"
+         {% if form.errors %}data-skip-auto-modal="true"{% endif %}>
+      <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content usr-opn-warning-modal">
+          <div class="modal-header">
+            <h2 class="modal-title" id="opnTermoModalTitle">
+              <i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i>
+              <span>Termo de Responsabilidade e Comprovação</span>
+            </h2>
+          </div>
+
+          <div class="modal-body">
+            <p class="usr-opn-modal-lead">
+              Antes de prosseguir com a reivindicação do item <strong>{{ item.nome }}</strong>
+              (<span class="usr-opn-modal-code">#{{ item.codigo }}</span>), leia atentamente:
+            </p>
+
+            <ul class="usr-opn-modal-list">
+              <li>
+                <span class="usr-opn-modal-bullet" aria-hidden="true">
+                  <i class="bi bi-check2-square"></i>
+                </span>
+                <span>
+                  Você deve <strong>comprovar de forma clara e verdadeira</strong> que o item realmente lhe pertence,
+                  descrevendo características específicas e anexando comprovantes, se houver.
+                </span>
+              </li>
+              <li>
+                <span class="usr-opn-modal-bullet usr-opn-modal-bullet-danger" aria-hidden="true">
+                  <i class="bi bi-shield-fill-exclamation"></i>
+                </span>
+                <span>
+                  <strong>Falsidade ou tentativa de apropriação indevida</strong> sujeita o solicitante às
+                  <strong>sanções e punições administrativas previstas pela instituição</strong>, além das medidas cabíveis.
+                </span>
+              </li>
+            </ul>
+          </div>
+
+          <div class="modal-footer">
+            <a href="{% url 'usuario_feed' %}" class="usr-opn-btn usr-opn-btn-secondary">
+              Cancelar e voltar ao feed
+            </a>
+            <button type="button" class="usr-opn-btn usr-opn-btn-primary" data-bs-dismiss="modal">
+              Li e estou ciente, continuar
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+  {% endwith %}
+{% endblock %}
+
+{% block js %}
+  <script src="{% static 'js/usuario_abrir_reivindicacao.js' %}"></script>
+{% endblock %}
