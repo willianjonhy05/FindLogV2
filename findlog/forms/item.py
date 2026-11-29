@@ -178,6 +178,18 @@ class ServidorItemForm(ItemDatalistMixin, forms.ModelForm):
                 "class": "form-select form-select-custom",
                 "required": True,
             }),
+            "foto": forms.FileInput(attrs={
+                "class": "form-control form-control-custom",
+                "accept": "image/*",
+                "capture": "environment",
+                "required": True,
+            }),
+            "descricao": forms.Textarea(attrs={
+                "class": "form-control form-control-custom",
+                "rows": 3,
+                "placeholder": "Descreva características gerais de onde foi encontrado e também do item sem revelar segredos que apenas o dono saberia...",
+                "required": True,
+            }),
             "local": forms.TextInput(attrs={
                 "class": "form-control form-control-custom",
                 "list": "lista-salas-item",
@@ -206,23 +218,39 @@ class ServidorItemForm(ItemDatalistMixin, forms.ModelForm):
                 "class": "form-control form-control-custom",
                 "placeholder": "Ex: Inox, Plástico, Tecido...",
             }),
-            "foto": forms.FileInput(attrs={
-                "class": "form-control form-control-custom",
-                "accept": "image/*",
-                "capture": "environment",
-            }),
-            "descricao": forms.Textarea(attrs={
-                "class": "form-control form-control-custom",
-                "rows": 3,
-                "placeholder": "Descreva características gerais sem revelar segredos que apenas o dono saberia...",
-            }),
         }
 
     def __init__(self, *args, instituicao=None, user=None, **kwargs):
         super().__init__(*args, **kwargs)
         self._configurar_datalists_item(instituicao=instituicao, user=user)
 
+        # Garante obrigatoriedade no servidor além dos atributos HTML
+        campos_obrigatorios = {
+            "nome": "Informe a identificação ou nome do item.",
+            "categoria": "Selecione uma categoria válida para o item.",
+            "status": "Selecione o status inicial do item.",
+            "foto": "É obrigatório anexar uma fotografia do objeto.",
+            "descricao": "Informe uma descrição detalhada do item e do contexto em que foi encontrado.",
+        }
+        for campo, mensagem in campos_obrigatorios.items():
+            self.fields[campo].required = True
+            self.fields[campo].error_messages["required"] = mensagem
 
+    def clean_nome(self):
+        nome = (self.cleaned_data.get("nome") or "").strip()
+        if not nome:
+            raise forms.ValidationError("Informe a identificação ou nome do item.")
+        return nome
+
+    def clean_descricao(self):
+        descricao = (self.cleaned_data.get("descricao") or "").strip()
+        if not descricao:
+            raise forms.ValidationError(
+                "Informe uma descrição detalhada do item e do contexto em que foi encontrado."
+            )
+        return descricao
+
+    
 class ServidorAtualizarItemForm(ItemDatalistMixin, forms.ModelForm):
     class Meta:
         model = Item
