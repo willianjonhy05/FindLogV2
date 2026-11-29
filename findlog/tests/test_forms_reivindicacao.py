@@ -1,6 +1,7 @@
 from django.test import TestCase
+from django.core.files.uploadedfile import SimpleUploadedFile
 from findlog.models import Reivindicacao, Item, Categoria, Sala, Instituicao, Perfil
-from findlog.forms.reivindicacao import ReivindicacaoUpdateForm, ServidorAnaliseReivindicacaoForm  # Ajuste o import conforme a estrutura do seu projeto
+from findlog.forms.reivindicacao import UsuarioAbrirReivindicacaoForm,ReivindicacaoUpdateForm, ServidorAnaliseReivindicacaoForm  # Ajuste o import conforme a estrutura do seu projeto
 
 
 class ReivindicacaoFormsTestCase(TestCase):
@@ -154,3 +155,67 @@ class ReivindicacaoFormsTestCase(TestCase):
         """Testa se o formulário zera as opções de salas caso nenhuma instituição seja passada."""
         form = ServidorAnaliseReivindicacaoForm(instituicao=None)
         self.assertEqual(form.fields["local_devolucao"].queryset.count(), 0)
+
+# ==========================================
+    # Testes para o UsuarioAbrirReivindicacaoForm
+    # ==========================================
+    def test_usuario_abrir_reivindicacao_valido_sem_anexo(self):
+        """Testa o envio válido apenas com a descrição detalhada e remoção de espaços nas pontas."""
+        form_data = {
+            "pedido": "   Mochila preta da marca Dell com um chaveiro azul no zíper frontal.   ",
+        }
+        form = UsuarioAbrirReivindicacaoForm(data=form_data)
+
+        self.assertTrue(form.is_valid(), msg=form.errors)
+        self.assertEqual(
+            form.cleaned_data["pedido"],
+            "Mochila preta da marca Dell com um chaveiro azul no zíper frontal.",
+        )
+
+    def test_usuario_abrir_reivindicacao_valido_com_anexo_dentro_do_limite(self):
+        """Testa o envio válido acompanhado de um arquivo anexo abaixo de 5 MB."""
+        arquivo_valido = SimpleUploadedFile(
+            name="nota_fiscal.pdf",
+            content=b"%PDF-1.4 conteudo de teste",
+            content_type="application/pdf",
+        )
+        form = UsuarioAbrirReivindicacaoForm(
+            data={"pedido": "Apresento a nota fiscal de compra contendo o número de série do aparelho."},
+            files={"anexos": arquivo_valido},
+        )
+
+        self.assertTrue(form.is_valid(), msg=form.errors)
+        self.assertEqual(form.cleaned_data["anexos"].name, "nota_fiscal.pdf")
+
+    def test_usuario_abrir_reivindicacao_pedido_curto_falha(self):
+        """Testa se o formulário rejeita descrições com menos de 15 caracteres úteis."""
+        form = UsuarioAbrirReivindicacaoForm(
+            data={"pedido": "   É minha   "},  # Menos de 15 caracteres após .strip()
+        )
+
+        self.assertFalse(form.is_valid())
+        self.assertIn("pedido", form.errors)
+        self.assertEqual(
+            form.errors["pedido"][0],
+            "Forneça uma descrição mais detalhada (mínimo de 15 caracteres) para ajudar na comprovação.",
+        )
+
+    def test_usuario_abrir_reivindicacao_anexo_acima_de_5mb_falha(self):
+        """Testa se o formulário bloqueia arquivos anexos maiores que 5 MB."""
+        tamanho_excedido = (5 * 1024 * 1024) + 1  # 5 MB + 1 byte
+        arquivo_grande = SimpleUploadedFile(
+            name="foto_pesada.jpg",
+            content=b"x" * tamanho_excedido,
+            content_type="image/jpeg",
+        )
+        form = UsuarioAbrirReivindicacaoForm(
+            data={"pedido": "Descrição suficientemente longa para validar apenas o tamanho do arquivo."},
+            files={"anexos": arquivo_grande},
+        )
+
+        self.assertFalse(form.is_valid())
+        self.assertIn("anexos", form.errors)
+        self.assertEqual(
+            form.errors["anexos"][0],
+            "O arquivo anexo não pode ultrapassar 5 MB.",
+        )        

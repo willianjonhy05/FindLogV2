@@ -230,3 +230,7 @@ SERVER_EMAIL = os.getenv('EMAIL_HOST_USER')
 
 # CORS_ALLOW_ALL_ORIGINS = os.getenv('CORS_ALLOW_ALL_ORIGINS', 'True') == 'True'
 # WHITENOISE_USE_FINDERS = os.getenv('WHITENOISE_USE_FINDERS', 'True') == True
+
+import sys
+if "test" in sys.argv:
+    WHITENOISE_AUTOREFRESH = True

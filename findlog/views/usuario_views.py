@@ -1,7 +1,5 @@
 from django.shortcuts import render, redirect, get_object_or_404
-from django.utils.dateparse import parse_date
 from django.contrib import messages
-from django.contrib.auth.decorators import login_required
 from django.views.decorators.http import require_POST
 from django.contrib.auth.forms import PasswordChangeForm
 from django.contrib.auth import update_session_auth_hash
@@ -12,10 +10,60 @@ from django.http import JsonResponse
 from django.core.exceptions import ValidationError
 
 from ..models import Item, Reivindicacao, Categoria, Perfil
-from ..utils import _serializar_item_feed, redirecionar_origem
+from ..utils import (
+    _serializar_item_feed,
+    redirecionar_origem,
+    obter_instituicao_ativa,
+    filtrar_itens_feed,
+    atualizar_sessao_perfil,
+    extrair_mensagem_validacao,
+
+)
 from ..decorators import usuario_required
 from ..forms.perfil import UsuarioEditarPerfilForm
 from ..forms.reivindicacao import UsuarioAbrirReivindicacaoForm
+
+MSG_SEM_INSTITUICAO = "Você não possui vínculo com nenhuma instituição ativa."
+
+
+STATUS_REIVINDICACAO_ATIVOS = (
+    Reivindicacao.StatusReivindicacao.PENDENTE,
+    Reivindicacao.StatusReivindicacao.EM_ANALISE,
+    Reivindicacao.StatusReivindicacao.APROVADA,
+)
+
+STATUS_REIVINDICACAO_ABERTOS = (
+    Reivindicacao.StatusReivindicacao.PENDENTE,
+    Reivindicacao.StatusReivindicacao.EM_ANALISE,
+)
+
+STATUS_REIVINDICACAO_CONCLUIDOS = (
+    Reivindicacao.StatusReivindicacao.APROVADA,
+    Reivindicacao.StatusReivindicacao.CONCLUIDA,
+)
+
+
+def filtrar_reivindicacoes_usuario(queryset, termo_busca="", status_filtro=""):
+    """
+    Filtra reivindicações do usuário por nome/código do item, protocolo ou status.
+    Retorna a tupla (queryset_filtrado, status_filtro_normalizado).
+    """
+    if termo_busca:
+        termo_limpo = termo_busca.lstrip("#")
+        filtro_busca = Q(item__nome__icontains=termo_busca) | Q(
+            item__codigo__icontains=termo_limpo
+        )
+        if termo_limpo.isdigit():
+            filtro_busca |= Q(protocolo=int(termo_limpo))
+        queryset = queryset.filter(filtro_busca)
+
+    status_validos = set(Reivindicacao.StatusReivindicacao.values)
+    if status_filtro.isdigit() and int(status_filtro) in status_validos:
+        queryset = queryset.filter(status=int(status_filtro))
+    else:
+        status_filtro = ""
+
+    return queryset, status_filtro
 
 
 @usuario_required
@@ -24,18 +72,9 @@ def usuario_feed(request):
     Feed principal do usuário com paginação incremental (scroll infinito),
     filtros por busca/categoria/ordenação e zero queries N+1.
     """
-    usuario = request.user
-    cnpj_sessao = request.session.get("instituicao_cnpj")
-    instituicao = None
-
-    if cnpj_sessao:
-        instituicao = usuario.instituicao.filter(cnpj=cnpj_sessao, ativo=True).first()
-
+    instituicao = obter_instituicao_ativa(request)
     if not instituicao:
-        instituicao = usuario.instituicao.filter(ativo=True).first()
-
-    if not instituicao:
-        messages.error(request, "Você não possui vínculo com nenhuma instituição ativa.")
+        messages.error(request, MSG_SEM_INSTITUICAO)
         return redirect("login")
 
     base_qs = Item.objects.filter(
@@ -43,42 +82,22 @@ def usuario_feed(request):
         status=Item.StatusItem.ENCONTRADO,
     ).select_related("categoria", "local", "local_guardado", "instituicao")
 
-    # Filtros vindos da query string (usados tanto no SSR quanto no scroll infinito)
     termo_busca = request.GET.get("q", "").strip()
     categoria_filtro = request.GET.get("categoria", "").strip()
     ordem = request.GET.get("ordem", "recent").strip()
     codigos_salvos = request.GET.get("salvos", "").strip()
 
-    itens_qs = base_qs
+    itens_qs = filtrar_itens_feed(
+        base_qs,
+        termo_busca=termo_busca,
+        categoria_filtro=categoria_filtro,
+        codigos_salvos=codigos_salvos,
+        ordem=ordem,
+    )
 
-    if termo_busca:
-        itens_qs = itens_qs.filter(
-            Q(nome__icontains=termo_busca)
-            | Q(codigo__icontains=termo_busca)
-            | Q(categoria__nome__icontains=termo_busca)
-            | Q(local__nome__icontains=termo_busca)
-            | Q(marca_ou_modelo__icontains=termo_busca)
-            | Q(cor__icontains=termo_busca)
-            | Q(material__icontains=termo_busca)
-            | Q(descricao__icontains=termo_busca)
-        )
-
-    if categoria_filtro:
-        if categoria_filtro == "Sem categoria":
-            itens_qs = itens_qs.filter(categoria__isnull=True)
-        else:
-            itens_qs = itens_qs.filter(categoria__nome=categoria_filtro)
-
-    if codigos_salvos:
-        lista_codigos = [c.strip() for c in codigos_salvos.split(",") if c.strip()]
-        itens_qs = itens_qs.filter(codigo__in=lista_codigos)
-
-    itens_qs = itens_qs.order_by("data_registro" if ordem == "old" else "-data_registro")
-
-    paginator = Paginator(itens_qs, 12)  # 12 cards por lote
+    paginator = Paginator(itens_qs, 12)
     page_obj = paginator.get_page(request.GET.get("page", 1))
 
-    # Resposta leve em JSON para o scroll infinito / filtros dinâmicos
     if request.GET.get("format") == "json":
         return JsonResponse(
             {
@@ -89,8 +108,7 @@ def usuario_feed(request):
             }
         )
 
-    # Agregação única no banco para listar categorias reais e totais da instituição
-    categorias_resumo = list(
+    categorias_resumo = (
         Item.objects.filter(
             instituicao=instituicao,
             status=Item.StatusItem.ENCONTRADO,
@@ -124,24 +142,13 @@ def usuario_feed_por_categoria(request, slug):
     Exibe os itens encontrados na instituição vinculada ao usuário filtrados por
     uma categoria específica, mantendo a pesquisa por nome.
     """
-    usuario = request.user
-    cnpj_sessao = request.session.get("instituicao_cnpj")
-    instituicao = None
-
-    if cnpj_sessao:
-        instituicao = usuario.instituicao.filter(cnpj=cnpj_sessao, ativo=True).first()
-
+    instituicao = obter_instituicao_ativa(request)
     if not instituicao:
-        instituicao = usuario.instituicao.filter(ativo=True).first()
-
-    if not instituicao:
-        messages.error(request, "Você não possui vínculo com nenhuma instituição ativa.")
+        messages.error(request, MSG_SEM_INSTITUICAO)
         return redirect("login")
 
-    # Busca a categoria pelo slug garantindo que esteja ativa
     categoria = get_object_or_404(Categoria, slug=slug, ativa=True)
 
-    # Filtra os itens disponíveis daquela instituição e categoria
     itens = (
         Item.objects.filter(
             instituicao=instituicao,
@@ -152,12 +159,10 @@ def usuario_feed_por_categoria(request, slug):
         .order_by("-data_registro")
     )
 
-    # Pesquisa por nome do item dentro da categoria selecionada
     termo_busca = request.GET.get("q", "").strip()
     if termo_busca:
         itens = itens.filter(nome__icontains=termo_busca)
 
-    # Lista de categorias ativas para renderizar filtros/chips no feed
     categorias = Categoria.objects.filter(ativa=True).order_by("nome")
 
     contexto = {
@@ -177,30 +182,19 @@ def detalhar_item(request, uuid):
     Exibe os detalhes de um item da instituição vinculada ao usuário
     e verifica se ele já possui uma reivindicação ativa para este objeto.
     """
-    usuario = request.user
-    cnpj_sessao = request.session.get("instituicao_cnpj")
-    instituicao = None
-
-    if cnpj_sessao:
-        instituicao = usuario.instituicao.filter(cnpj=cnpj_sessao, ativo=True).first()
-
-    if not instituicao:
-        instituicao = usuario.instituicao.filter(ativo=True).first()
-
+    instituicao = obter_instituicao_ativa(request)
     if not instituicao:
         messages.error(request, "Ação não permitida: vínculo institucional ausente.")
         return redirect("login")
 
-    # Busca o item garantindo que pertence à mesma instituição do usuário
     item = get_object_or_404(
         Item.objects.select_related("categoria", "local"),
         instituicao=instituicao,
         uuid=uuid,
     )
 
-    # Verifica se o usuário já abriu uma reivindicação para este item
     reivindicacao_existente = Reivindicacao.objects.filter(
-        autor=usuario,
+        autor=request.user,
         item=item,
         instituicao=instituicao,
     ).first()
@@ -219,11 +213,11 @@ def detalhar_item(request, uuid):
 
 @usuario_required
 def reivindicar_item(request, codigo_item):
-
+    """
+    Permite ao usuário reivindicar um item através do código do objeto.
+    """
     if request.method == "POST":
-
         with transaction.atomic():
-
             item = get_object_or_404(
                 Item.objects.select_for_update(),
                 codigo=codigo_item,
@@ -236,7 +230,6 @@ def reivindicar_item(request, codigo_item):
                 )
                 return redirect("usuario_feed")
 
-            # Impede que o usuário reivindique um item associado à própria conta
             if item.usuario_registro == request.user or item.dono == request.user:
                 messages.error(
                     request,
@@ -245,7 +238,6 @@ def reivindicar_item(request, codigo_item):
                 return redirect("usuario_feed")
 
             pedido = request.POST.get("pedido", "").strip()
-
             if not pedido:
                 messages.error(
                     request,
@@ -253,15 +245,10 @@ def reivindicar_item(request, codigo_item):
                 )
                 return redirect("reivindicar_item", codigo_item=codigo_item)
 
-            # Verifica se já existe uma reivindicação ativa
-            status_ativos = [
-                Reivindicacao.StatusReivindicacao.PENDENTE,
-                Reivindicacao.StatusReivindicacao.EM_ANALISE,
-                Reivindicacao.StatusReivindicacao.APROVADA,
-            ]
-
             existe_reivindicacao = Reivindicacao.objects.filter(
-                autor=request.user, item=item, status__in=status_ativos
+                autor=request.user,
+                item=item,
+                status__in=STATUS_REIVINDICACAO_ATIVOS,
             ).exists()
 
             if existe_reivindicacao:
@@ -288,8 +275,6 @@ def reivindicar_item(request, codigo_item):
         status=Item.StatusItem.ENCONTRADO,
     )
 
-    # Também impede que o usuário acesse a página de reivindicação
-    # de um item associado à própria conta
     if item.usuario_registro == request.user or item.dono == request.user:
         messages.error(
             request,
@@ -307,9 +292,7 @@ def meu_perfil(request):
     e métricas resumidas de reivindicações em consulta única.
     """
     usuario = (
-        Perfil.objects.select_related("sala")
-        .filter(pk=request.user.pk)
-        .first()
+        Perfil.objects.select_related("sala").filter(pk=request.user.pk).first()
         or request.user
     )
 
@@ -322,10 +305,9 @@ def meu_perfil(request):
     )
 
     if not instituicao_ativa:
-        messages.error(request, "Você não possui vínculo com nenhuma instituição ativa.")
+        messages.error(request, MSG_SEM_INSTITUICAO)
         return redirect("login")
 
-    # Filtra reivindicações do usuário (na unidade ativa) e agrega os totais em 1 única query
     reivindicacoes_qs = Reivindicacao.objects.filter(
         autor=usuario,
         instituicao=instituicao_ativa,
@@ -333,30 +315,13 @@ def meu_perfil(request):
 
     metricas = reivindicacoes_qs.aggregate(
         total=Count("pk"),
-        pendentes=Count(
-            "pk",
-            filter=Q(
-                status__in=[
-                    Reivindicacao.StatusReivindicacao.PENDENTE,
-                    Reivindicacao.StatusReivindicacao.EM_ANALISE,
-                ]
-            ),
-        ),
-        aprovadas=Count(
-            "pk",
-            filter=Q(
-                status__in=[
-                    Reivindicacao.StatusReivindicacao.APROVADA,
-                    Reivindicacao.StatusReivindicacao.CONCLUIDA,
-                ]
-            ),
-        ),
+        pendentes=Count("pk", filter=Q(status__in=STATUS_REIVINDICACAO_ABERTOS)),
+        aprovadas=Count("pk", filter=Q(status__in=STATUS_REIVINDICACAO_CONCLUIDOS)),
     )
 
-    ultimas_reivindicacoes = (
-        reivindicacoes_qs.select_related("item", "instituicao")
-        .order_by("-data")[:5]
-    )
+    ultimas_reivindicacoes = reivindicacoes_qs.select_related(
+        "item", "instituicao"
+    ).order_by("-data")[:5]
 
     contexto = {
         "usuario": usuario,
@@ -372,6 +337,7 @@ def meu_perfil(request):
 
     return render(request, "usuario/meu_perfil.html", contexto)
 
+
 @usuario_required
 def editar_meu_perfil(request):
     """
@@ -381,22 +347,10 @@ def editar_meu_perfil(request):
     usuario = request.user
 
     if request.method == "POST":
-        form = UsuarioEditarPerfilForm(
-            request.POST,
-            request.FILES,
-            instance=usuario,
-        )
+        form = UsuarioEditarPerfilForm(request.POST, request.FILES, instance=usuario)
         if form.is_valid():
             usuario_atualizado = form.save()
-
-            # Atualiza dados exibidos no cabeçalho/sidebar do usuario/base.html
-            if usuario_atualizado.nome:
-                request.session["primeiro_nome"] = usuario_atualizado.nome.split()[0]
-            if usuario_atualizado.foto:
-                request.session["foto_url"] = usuario_atualizado.foto.url
-            else:
-                request.session.pop("foto_url", None)
-
+            atualizar_sessao_perfil(request, usuario_atualizado)
             messages.success(request, "Seu perfil foi atualizado com sucesso!")
             return redirect("usuario_meu_perfil")
 
@@ -413,6 +367,7 @@ def editar_meu_perfil(request):
         "instituicao_nome": request.session.get("instituicao_nome", "Minha instituição"),
     }
     return render(request, "usuario/editar_perfil.html", contexto)
+
 
 @usuario_required
 def trocar_senha(request):
@@ -441,47 +396,28 @@ def trocar_senha(request):
     }
     return render(request, "usuario/trocar_senha.html", contexto)
 
+
 @usuario_required
 def minhas_reivindicacoes(request):
     """
     Exibe as reivindicações feitas pelo usuário autenticado na instituição ativa,
     com suporte a busca por nome do item, código ou protocolo, filtro de status e paginação.
     """
-    usuario = request.user
-    cnpj_sessao = request.session.get("instituicao_cnpj")
-
-    instituicao = (
-        usuario.instituicao.filter(cnpj=cnpj_sessao, ativo=True).first()
-        if cnpj_sessao
-        else None
-    ) or usuario.instituicao.filter(ativo=True).first()
-
+    instituicao = obter_instituicao_ativa(request)
     if not instituicao:
-        messages.error(request, "Você não possui vínculo com nenhuma instituição ativa.")
+        messages.error(request, MSG_SEM_INSTITUICAO)
         return redirect("login")
 
-    # Queryset base da unidade ativa
-    base_qs = Reivindicacao.objects.filter(autor=usuario, instituicao=instituicao)
+    base_qs = Reivindicacao.objects.filter(autor=request.user, instituicao=instituicao)
 
-    # Contadores por status (antes dos filtros de busca/status) para os chips da interface
     resumo_status = base_qs.aggregate(
         total=Count("pk"),
-        abertas=Count(
-            "pk",
-            filter=Q(
-                status__in=[
-                    Reivindicacao.StatusReivindicacao.PENDENTE,
-                    Reivindicacao.StatusReivindicacao.EM_ANALISE,
-                ]
-            ),
-        ),
+        abertas=Count("pk", filter=Q(status__in=STATUS_REIVINDICACAO_ABERTOS)),
         aprovadas=Count(
-            "pk",
-            filter=Q(status=Reivindicacao.StatusReivindicacao.APROVADA),
+            "pk", filter=Q(status=Reivindicacao.StatusReivindicacao.APROVADA)
         ),
         concluidas=Count(
-            "pk",
-            filter=Q(status=Reivindicacao.StatusReivindicacao.CONCLUIDA),
+            "pk", filter=Q(status=Reivindicacao.StatusReivindicacao.CONCLUIDA)
         ),
     )
 
@@ -492,33 +428,20 @@ def minhas_reivindicacoes(request):
         "local_devolucao",
     ).order_by("-data")
 
-    # 1. Pesquisa por nome/código do item ou número de protocolo
     termo_busca = request.GET.get("q", "").strip()
-    if termo_busca:
-        termo_limpo = termo_busca.lstrip("#")
-        filtro_busca = (
-            Q(item__nome__icontains=termo_busca)
-            | Q(item__codigo__icontains=termo_limpo)
-        )
-        if termo_limpo.isdigit():
-            filtro_busca |= Q(protocolo=int(termo_limpo))
-        reivindicacoes_qs = reivindicacoes_qs.filter(filtro_busca)
-
-    # 2. Filtro por status da reivindicação (validado contra os choices do model)
     status_filtro = request.GET.get("status", "").strip()
-    status_validos = set(Reivindicacao.StatusReivindicacao.values)
-    if status_filtro.isdigit() and int(status_filtro) in status_validos:
-        reivindicacoes_qs = reivindicacoes_qs.filter(status=int(status_filtro))
-    else:
-        status_filtro = ""
 
-    # 3. Paginação (10 itens por página)
+    reivindicacoes_qs, status_filtro = filtrar_reivindicacoes_usuario(
+        reivindicacoes_qs,
+        termo_busca=termo_busca,
+        status_filtro=status_filtro,
+    )
+
     paginator = Paginator(reivindicacoes_qs, 10)
-    page_number = request.GET.get("page")
-    page_obj = paginator.get_page(page_number)
+    page_obj = paginator.get_page(request.GET.get("page"))
 
     contexto = {
-        "usuario": usuario,
+        "usuario": request.user,
         "instituicao": instituicao,
         "instituicao_nome": instituicao.nome,
         "reivindicacoes": page_obj,
@@ -526,32 +449,22 @@ def minhas_reivindicacoes(request):
         "termo_busca": termo_busca,
         "status_filtro": status_filtro,
         "status_choices": Reivindicacao.StatusReivindicacao.choices,
-        "status_cancelaveis": [
-            Reivindicacao.StatusReivindicacao.PENDENTE,
-            Reivindicacao.StatusReivindicacao.EM_ANALISE,
-        ],
+        "status_cancelaveis": list(STATUS_REIVINDICACAO_ABERTOS),
         "total_reivindicacoes": paginator.count,
         "resumo_status": resumo_status,
     }
 
     return render(request, "usuario/minhas_reivindicacoes.html", contexto)
 
+
 @usuario_required
 def usuario_detalhar_reivindicacao(request, protocolo):
     """
     Exibe os detalhes completos de uma reivindicação específica feita pelo usuário autenticado.
     """
-    usuario = request.user
-    cnpj_sessao = request.session.get("instituicao_cnpj")
-
-    instituicao = (
-        usuario.instituicao.filter(cnpj=cnpj_sessao, ativo=True).first()
-        if cnpj_sessao
-        else None
-    ) or usuario.instituicao.filter(ativo=True).first()
-
+    instituicao = obter_instituicao_ativa(request)
     if not instituicao:
-        messages.error(request, "Você não possui vínculo com nenhuma instituição ativa.")
+        messages.error(request, MSG_SEM_INSTITUICAO)
         return redirect("login")
 
     reivindicacao = get_object_or_404(
@@ -564,25 +477,19 @@ def usuario_detalhar_reivindicacao(request, protocolo):
             "responsavel_admin",
         ),
         protocolo=protocolo,
-        autor=usuario,
+        autor=request.user,
         instituicao=instituicao,
     )
 
-    pode_cancelar = reivindicacao.status in {
-        Reivindicacao.StatusReivindicacao.PENDENTE,
-        Reivindicacao.StatusReivindicacao.EM_ANALISE,
-    }
-
     contexto = {
-        "usuario": usuario,
+        "usuario": request.user,
         "instituicao": instituicao,
         "instituicao_nome": instituicao.nome,
         "reivindicacao": reivindicacao,
-        "pode_cancelar": pode_cancelar,
+        "pode_cancelar": reivindicacao.status in STATUS_REIVINDICACAO_ABERTOS,
     }
 
     return render(request, "usuario/detalhar_reivindicacao.html", contexto)
-
 
 
 @usuario_required
@@ -591,27 +498,17 @@ def abrir_reivindicacao(request, uuid_item):
     Exibe os detalhes do item selecionado no feed e permite ao usuário autenticado
     registrar uma reivindicação preenchendo a descrição do pedido e anexando comprovantes.
     """
-    usuario = request.user
-    cnpj_sessao = request.session.get("instituicao_cnpj")
-
-    instituicao = (
-        usuario.instituicao.filter(cnpj=cnpj_sessao, ativo=True).first()
-        if cnpj_sessao
-        else None
-    ) or usuario.instituicao.filter(ativo=True).first()
-
+    instituicao = obter_instituicao_ativa(request)
     if not instituicao:
-        messages.error(request, "Você não possui vínculo com nenhuma instituição ativa.")
+        messages.error(request, MSG_SEM_INSTITUICAO)
         return redirect("login")
 
-    # Busca o item garantindo que pertence à instituição ativa do usuário
     item = get_object_or_404(
         Item.objects.select_related("categoria", "local", "instituicao"),
         uuid=uuid_item,
         instituicao=instituicao,
     )
 
-    # 1. Bloqueia se o item não estiver disponível (ex.: já devolvido)
     if item.status != Item.StatusItem.ENCONTRADO:
         messages.warning(
             request,
@@ -619,16 +516,11 @@ def abrir_reivindicacao(request, uuid_item):
         )
         return redirect("usuario_feed")
 
-    # 2. Evita que o mesmo usuário abra reivindicação duplicada em andamento para o mesmo item
     reivindicacao_aberta = Reivindicacao.objects.filter(
-        autor=usuario,
+        autor=request.user,
         item=item,
         instituicao=instituicao,
-        status__in=[
-            Reivindicacao.StatusReivindicacao.PENDENTE,
-            Reivindicacao.StatusReivindicacao.EM_ANALISE,
-            Reivindicacao.StatusReivindicacao.APROVADA,
-        ],
+        status__in=STATUS_REIVINDICACAO_ATIVOS,
     ).first()
 
     if reivindicacao_aberta:
@@ -645,7 +537,7 @@ def abrir_reivindicacao(request, uuid_item):
         form = UsuarioAbrirReivindicacaoForm(request.POST, request.FILES)
         if form.is_valid():
             reivindicacao = form.save(commit=False)
-            reivindicacao.autor = usuario
+            reivindicacao.autor = request.user
             reivindicacao.item = item
             reivindicacao.instituicao = instituicao
             reivindicacao.status = Reivindicacao.StatusReivindicacao.PENDENTE
@@ -662,12 +554,12 @@ def abrir_reivindicacao(request, uuid_item):
                     protocolo=reivindicacao.protocolo,
                 )
             except ValidationError as exc:
-                mensagem = (
-                    exc.messages[0]
-                    if exc.messages
-                    else "Não foi possível registrar a reivindicação."
+                messages.error(
+                    request,
+                    extrair_mensagem_validacao(
+                        exc, "Não foi possível registrar a reivindicação."
+                    ),
                 )
-                messages.error(request, mensagem)
         else:
             messages.error(
                 request,
@@ -677,13 +569,14 @@ def abrir_reivindicacao(request, uuid_item):
         form = UsuarioAbrirReivindicacaoForm()
 
     contexto = {
-        "usuario": usuario,
+        "usuario": request.user,
         "instituicao": instituicao,
         "instituicao_nome": instituicao.nome,
         "item": item,
         "form": form,
     }
     return render(request, "usuario/abrir_reivindicacao.html", contexto)
+
 
 @usuario_required
 @require_POST
@@ -692,32 +585,19 @@ def usuario_cancelar_reivindicacao(request, protocolo):
     Cancela uma reivindicação pendente ou em análise do usuário autenticado
     via requisição POST (modal de confirmação) e retorna para a página de origem.
     """
-    usuario = request.user
-    cnpj_sessao = request.session.get("instituicao_cnpj")
-
-    instituicao = (
-        usuario.instituicao.filter(cnpj=cnpj_sessao, ativo=True).first()
-        if cnpj_sessao
-        else None
-    ) or usuario.instituicao.filter(ativo=True).first()
-
+    instituicao = obter_instituicao_ativa(request)
     if not instituicao:
-        messages.error(request, "Você não possui vínculo com nenhuma instituição ativa.")
+        messages.error(request, MSG_SEM_INSTITUICAO)
         return redirect("login")
 
     reivindicacao = get_object_or_404(
         Reivindicacao.objects.select_related("item", "instituicao"),
         protocolo=protocolo,
-        autor=usuario,
+        autor=request.user,
         instituicao=instituicao,
     )
 
-    status_cancelaveis = {
-        Reivindicacao.StatusReivindicacao.PENDENTE,
-        Reivindicacao.StatusReivindicacao.EM_ANALISE,
-    }
-
-    if reivindicacao.status not in status_cancelaveis:
+    if reivindicacao.status not in STATUS_REIVINDICACAO_ABERTOS:
         messages.warning(
             request,
             f"A reivindicação #{reivindicacao.protocolo} não pode mais ser cancelada "
@@ -733,11 +613,9 @@ def usuario_cancelar_reivindicacao(request, protocolo):
             f"Reivindicação #{reivindicacao.protocolo} cancelada com sucesso.",
         )
     except ValidationError as exc:
-        mensagem = (
-            exc.messages[0]
-            if exc.messages
-            else "Não foi possível cancelar a reivindicação."
+        messages.error(
+            request,
+            extrair_mensagem_validacao(exc, "Não foi possível cancelar a reivindicação."),
         )
-        messages.error(request, mensagem)
 
     return redirecionar_origem(request, fallback="minhas_reivindicacoes")

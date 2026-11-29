@@ -44,6 +44,7 @@ class UsuarioUrlsIntegrationTestCase(TestCase):
         self.client.force_login(self.usuario)
         session = self.client.session
         session["instituicao_cnpj"] = self.instituicao.cnpj
+        session["primeiro_nome"] = "Aluno"
         session.save()
 
         # Dados auxiliares (Categoria com slug, Sala, Item, Reivindicação)
@@ -115,18 +116,25 @@ class UsuarioUrlsIntegrationTestCase(TestCase):
         self.assertEqual(response.status_code, 200)
 
     # ==========================================
-    # 3. MINHAS REIVINDICAÇÕES
+    # 3. MINHAS REIVINDICAÇÕES (LISTA, DETALHES E CANCELAR)
     # ==========================================
     def test_urls_usuario_reivindicacoes(self):
         url_listar = reverse("minhas_reivindicacoes")
         url_detalhar = reverse(
             "usuario_detalhar_reivindicacao", args=[self.reivindicacao.protocolo]
         )
+        url_cancelar = reverse(
+            "usuario_cancelar_reivindicacao", args=[self.reivindicacao.protocolo]
+        )
 
         self.assertEqual(url_listar, "/findlog/minhas-reivindicacoes/")
         self.assertEqual(
             url_detalhar,
             f"/findlog/minhas-reivindicacoes/{self.reivindicacao.protocolo}/",
+        )
+        self.assertEqual(
+            url_cancelar,
+            f"/findlog/minhas-reivindicacoes/{self.reivindicacao.protocolo}/cancelar/",
         )
 
         self.assertEqual(self.client.get(url_listar).status_code, 200)

@@ -14,7 +14,7 @@ from django.contrib import messages
 from django.core.paginator import Paginator
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.timesince import timesince
-
+from django.db.models import Q
 
 
 def apenas_digitos(valor: str) -> str:
@@ -23,13 +23,14 @@ def apenas_digitos(valor: str) -> str:
         return ""
     return re.sub(r"\D", "", str(valor))
 
+
 def higienizar_dados_post(post_data, campos=("cpf", "telefone", "cnpj")):
     """Retorna uma cópia mutável do QueryDict mantendo apenas dígitos nos campos informados."""
     dados = post_data.copy()
     for campo in campos:
         if dados.get(campo):
             dados[campo] = apenas_digitos(dados[campo])
-    return dados    
+    return dados
 
 
 def verificar_acesso_admin(request, mensagem="Permissão negada.", destino="usuario_home"):
@@ -39,15 +40,20 @@ def verificar_acesso_admin(request, mensagem="Permissão negada.", destino="usua
     """
     from .models import Perfil
 
-    if request.user.tipo != Perfil.TipoUsuario.ADMINISTRADOR and not request.user.is_superuser:
+    if (
+        request.user.tipo != Perfil.TipoUsuario.ADMINISTRADOR
+        and not request.user.is_superuser
+    ):
         messages.error(request, mensagem)
         return redirect(destino)
     return None
+
 
 def paginar_queryset(request, queryset, por_pagina=10):
     """Pagina qualquer QuerySet usando get_page() (trata páginas inválidas ou vazias)."""
     paginator = Paginator(queryset, por_pagina)
     return paginator.get_page(request.GET.get("page"))
+
 
 def _paginar_queryset(request, queryset, por_pagina=12):
     """Helper centralizado para paginar querysets de listagem."""
@@ -59,7 +65,9 @@ def formatar_cnpj(cnpj: str) -> str:
     """Formata CNPJ no padrão XX.XXX.XXX/XXXX-XX."""
     digitos = apenas_digitos(cnpj)
     if len(digitos) == 14:
-        return f"{digitos[:2]}.{digitos[2:5]}.{digitos[5:8]}/{digitos[8:12]}-{digitos[12:]}"
+        return (
+            f"{digitos[:2]}.{digitos[2:5]}.{digitos[5:8]}/{digitos[8:12]}-{digitos[12:]}"
+        )
     return cnpj or ""
 
 
@@ -77,10 +85,14 @@ def remover_acentos(texto: str) -> str:
     """Remove caracteres com acento de uma string."""
     if not texto:
         return ""
-    return "".join(c for c in unicodedata.normalize("NFKD", texto) if not unicodedata.combining(c))
+    return "".join(
+        c for c in unicodedata.normalize("NFKD", texto) if not unicodedata.combining(c)
+    )
 
 
-def gerar_slug_unico(model_class, instancia, campo_origem="nome", campo_slug="slug") -> str:
+def gerar_slug_unico(
+    model_class, instancia, campo_origem="nome", campo_slug="slug"
+) -> str:
     """Gera um slug único para instâncias de um model."""
     valor_origem = getattr(instancia, campo_origem, "") or "item"
     slug_base = slugify(valor_origem) or "item"
@@ -150,7 +162,9 @@ def validar_cpf(valor: str) -> None:
 
     # Verifica tamanho exato e rejeita sequências repetidas (ex: 111.111.111-11)
     if len(cpf) != 11 or cpf == cpf[0] * 11:
-        raise ValidationError("CPF inválido: certifique-se de que possui 11 dígitos válidos.")
+        raise ValidationError(
+            "CPF inválido: certifique-se de que possui 11 dígitos válidos."
+        )
 
     # Validação do primeiro dígito verificador
     soma_1 = sum(int(cpf[i]) * (10 - i) for i in range(9))
@@ -265,7 +279,7 @@ def exibir_erros_formulario(request, form):
     for campo, erros in form.errors.items():
         prefixo = "" if campo == "__all__" else f"{campo.capitalize()}: "
         for erro in erros:
-            messages.error(request, f"{prefixo}{erro}")    
+            messages.error(request, f"{prefixo}{erro}")
 
 
 def _obter_perfil_servidor(request):
@@ -285,7 +299,7 @@ def _obter_instituicao_servidor(request):
         inst = request.user.instituicao.filter(cnpj=cnpj_sessao, ativo=True).first()
         if inst:
             return inst
-    return request.user.instituicao.filter(ativo=True).first()    
+    return request.user.instituicao.filter(ativo=True).first()
 
 
 def redirecionar_origem(request, fallback="servidor_listar_salas", **fallback_kwargs):
@@ -325,4 +339,79 @@ def _serializar_item_feed(item):
         "timestamp": int(item.data_registro.timestamp()),
         "instituicao_nome": item.instituicao.nome,
         "instituicao_cnpj": item.instituicao.cnpj,
-    }    
+    }
+
+
+# Constantes centralizadas para evitar repetição de listas de status
+
+
+
+def obter_instituicao_ativa(request, usuario=None):
+    """
+    Retorna a instituição ativa vinculada ao usuário com base no CNPJ
+    salvo na sessão, fazendo fallback para a primeira instituição ativa.
+    """
+    user = usuario or request.user
+    cnpj_sessao = request.session.get("instituicao_cnpj")
+    instituicao = None
+
+    if cnpj_sessao:
+        instituicao = user.instituicao.filter(cnpj=cnpj_sessao, ativo=True).first()
+
+    if not instituicao:
+        instituicao = user.instituicao.filter(ativo=True).first()
+
+    return instituicao
+
+
+def filtrar_itens_feed(
+    queryset, termo_busca="", categoria_filtro="", codigos_salvos="", ordem="recent"
+):
+    """
+    Aplica filtros de pesquisa textual, categoria, códigos salvos e ordenação
+    ao queryset de itens do feed.
+    """
+    if termo_busca:
+        queryset = queryset.filter(
+            Q(nome__icontains=termo_busca)
+            | Q(codigo__icontains=termo_busca)
+            | Q(categoria__nome__icontains=termo_busca)
+            | Q(local__nome__icontains=termo_busca)
+            | Q(marca_ou_modelo__icontains=termo_busca)
+            | Q(cor__icontains=termo_busca)
+            | Q(material__icontains=termo_busca)
+            | Q(descricao__icontains=termo_busca)
+        )
+
+    if categoria_filtro:
+        if categoria_filtro == "Sem categoria":
+            queryset = queryset.filter(categoria__isnull=True)
+        else:
+            queryset = queryset.filter(categoria__nome=categoria_filtro)
+
+    if codigos_salvos:
+        lista_codigos = [c.strip() for c in codigos_salvos.split(",") if c.strip()]
+        queryset = queryset.filter(codigo__in=lista_codigos)
+
+    return queryset.order_by("data_registro" if ordem == "old" else "-data_registro")
+
+
+
+def atualizar_sessao_perfil(request, usuario):
+    """
+    Sincroniza na sessão os dados exibidos no cabeçalho/sidebar após edição do perfil.
+    """
+    if usuario.nome:
+        request.session["primeiro_nome"] = usuario.nome.split()[0]
+
+    if usuario.foto:
+        request.session["foto_url"] = usuario.foto.url
+    else:
+        request.session.pop("foto_url", None)
+
+
+def extrair_mensagem_validacao(exc, fallback="Não foi possível concluir a operação."):
+    """
+    Extrai a primeira mensagem de um ValidationError de forma segura.
+    """
+    return exc.messages[0] if getattr(exc, "messages", None) else fallback

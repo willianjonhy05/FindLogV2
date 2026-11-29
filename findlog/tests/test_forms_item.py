@@ -1,4 +1,5 @@
 from django.test import TestCase
+from django.core.files.uploadedfile import SimpleUploadedFile
 from findlog.models import Item, Categoria, Sala, Instituicao
 from findlog.forms.item import ItemUpdateForm, ServidorItemForm  # Ajuste o import conforme a estrutura do seu projeto
 
@@ -73,6 +74,12 @@ class ItemFormsTestCase(TestCase):
     # ==========================================
     def test_servidor_item_form_valido(self):
         """Testa o preenchimento válido do formulário de registro de item pelo servidor."""
+        png_1x1 = (
+            b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01"
+            b"\x08\x06\x00\x00\x00\x1f\x15\xc4\x89\x00\x00\x00\nIDATx\x9cc\x00\x01"
+            b"\x00\x00\x05\x00\x01\r\n-\xb4\x00\x00\x00\x00IEND\xaeB`\x82"
+        )
+        foto_teste = SimpleUploadedFile("garrafa.png", png_1x1, content_type="image/png")
         form_data = {
             "nome": "Garrafa térmica",
             "categoria": self.categoria_ativa.nome,  # Datalist espera o nome ("Eletrônicos")
@@ -81,9 +88,14 @@ class ItemFormsTestCase(TestCase):
             "local_guardado": self.sala_inst.nome,
             "cor": "Inox",
             "tamanho": "500ml",
-            "material": "Aço"
+            "material": "Aço",
+            "descricao": "Garrafa térmica encontrada próxima ao bebedouro do Bloco A.",
         }
-        form = ServidorItemForm(data=form_data, instituicao=self.instituicao)
+        form = ServidorItemForm(
+            data=form_data,
+            files={"foto": foto_teste},
+            instituicao=self.instituicao,
+        )
         
         self.assertTrue(form.is_valid(), msg=form.errors)
         item = form.save(commit=False)

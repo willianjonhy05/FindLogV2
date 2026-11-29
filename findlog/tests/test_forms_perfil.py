@@ -1,4 +1,5 @@
 from django.test import TestCase
+from datetime import date, timedelta
 from findlog.models import Perfil, Instituicao, Sala, VinculoInstituicao
 from findlog.forms.perfil import (  # Ajuste o import para o local onde esses forms estão salvos
     NovoUsuarioForm,
@@ -7,6 +8,7 @@ from findlog.forms.perfil import (  # Ajuste o import para o local onde esses fo
     ServidorCadastroColegaForm,
     EditarMeuPerfilForm,
     TrocarMinhaSenhaForm,
+    UsuarioEditarPerfilForm
 )
 
 
@@ -199,3 +201,62 @@ class UserFormsTestCase(TestCase):
         
         # Verifica se a senha foi alterada com sucesso autenticando novamente
         self.assertTrue(self.usuario_comum.check_password("novaSenhaSegura456"))
+
+# ==========================================
+    # Testes para o UsuarioEditarPerfilForm
+    # ==========================================
+    def test_usuario_editar_perfil_valido(self):
+        """Testa a atualização válida dos dados do perfil do usuário."""
+        data_nasc = date(2002, 5, 14)
+        form_data = {
+            "nome": "   João da Silva Santos   ",
+            "data_nascimento": data_nasc.strftime("%Y-%m-%d"),
+            "telefone": "(86) 98877-6655",
+        }
+        form = UsuarioEditarPerfilForm(data=form_data, instance=self.usuario_comum)
+
+        self.assertTrue(form.is_valid(), msg=form.errors)
+        perfil_salvo = form.save()
+
+        self.assertEqual(perfil_salvo.nome, "João da Silva Santos")
+        self.assertEqual(perfil_salvo.data_nascimento, data_nasc)
+        self.assertEqual(perfil_salvo.telefone, "86988776655")
+
+    def test_usuario_editar_perfil_telefone_em_branco_retorna_none(self):
+        """Testa se telefone vazio ou com apenas espaços é normalizado para None."""
+        form_data = {
+            "nome": "Maria Oliveira",
+            "data_nascimento": "",
+            "telefone": "   ",
+        }
+        form = UsuarioEditarPerfilForm(data=form_data, instance=self.usuario_comum)
+
+        self.assertTrue(form.is_valid(), msg=form.errors)
+        self.assertIsNone(form.cleaned_data["telefone"])
+
+    def test_usuario_editar_perfil_nome_obrigatorio(self):
+        """Testa se o formulário bloqueia envio sem nome ou com apenas espaços."""
+        form_data = {
+            "nome": "    ",
+            "telefone": "(86) 99999-0000",
+        }
+        form = UsuarioEditarPerfilForm(data=form_data, instance=self.usuario_comum)
+
+        self.assertFalse(form.is_valid())
+        self.assertIn("nome", form.errors)
+
+    def test_usuario_editar_perfil_data_nascimento_futura_falha(self):
+        """Testa se o formulário rejeita datas de nascimento posteriores a hoje."""
+        amanha = date.today() + timedelta(days=1)
+        form_data = {
+            "nome": "Usuário Data Futura",
+            "data_nascimento": amanha.strftime("%Y-%m-%d"),
+        }
+        form = UsuarioEditarPerfilForm(data=form_data, instance=self.usuario_comum)
+
+        self.assertFalse(form.is_valid())
+        self.assertIn("data_nascimento", form.errors)
+        self.assertEqual(
+            form.errors["data_nascimento"][0],
+            "A data de nascimento não pode ser futura.",
+        )        
