@@ -13,6 +13,7 @@ from ..models import Item, Reivindicacao, Categoria
 from ..utils import _serializar_item_feed
 from ..decorators import usuario_required
 
+
 @usuario_required
 def usuario_feed(request):
     """
@@ -33,13 +34,10 @@ def usuario_feed(request):
         messages.error(request, "Você não possui vínculo com nenhuma instituição ativa.")
         return redirect("login")
 
-    base_qs = (
-        Item.objects.filter(
-            instituicao=instituicao,
-            status=Item.StatusItem.ENCONTRADO,
-        )
-        .select_related("categoria", "local", "local_guardado", "instituicao")
-    )
+    base_qs = Item.objects.filter(
+        instituicao=instituicao,
+        status=Item.StatusItem.ENCONTRADO,
+    ).select_related("categoria", "local", "local_guardado", "instituicao")
 
     # Filtros vindos da query string (usados tanto no SSR quanto no scroll infinito)
     termo_busca = request.GET.get("q", "").strip()
@@ -78,23 +76,25 @@ def usuario_feed(request):
 
     # Resposta leve em JSON para o scroll infinito / filtros dinâmicos
     if request.GET.get("format") == "json":
-        return JsonResponse({
-            "itens": [_serializar_item_feed(item) for item in page_obj],
-            "has_next": page_obj.has_next(),
-            "next_page": page_obj.next_page_number() if page_obj.has_next() else None,
-            "total_itens": paginator.count,
-        })
+        return JsonResponse(
+            {
+                "itens": [_serializar_item_feed(item) for item in page_obj],
+                "has_next": page_obj.has_next(),
+                "next_page": page_obj.next_page_number() if page_obj.has_next() else None,
+                "total_itens": paginator.count,
+            }
+        )
 
     # Agregação única no banco para listar categorias reais e totais da instituição
     categorias_resumo = list(
-            Item.objects.filter(
-                instituicao=instituicao,
-                status=Item.StatusItem.ENCONTRADO,
-            )
-            .values("categoria__nome")
-            .annotate(total=Count("pk"))
-            .order_by("categoria__nome")
+        Item.objects.filter(
+            instituicao=instituicao,
+            status=Item.StatusItem.ENCONTRADO,
         )
+        .values("categoria__nome")
+        .annotate(total=Count("pk"))
+        .order_by("categoria__nome")
+    )
     categorias_disponiveis = [
         {"nome": row["categoria__nome"] or "Sem categoria", "total": row["total"]}
         for row in categorias_resumo
@@ -227,13 +227,16 @@ def reivindicar_item(request, codigo_item):
             )
 
             if item.status != Item.StatusItem.ENCONTRADO:
-                messages.error(request, "Este item não está disponível para reivindicação.")
+                messages.error(
+                    request, "Este item não está disponível para reivindicação."
+                )
                 return redirect("usuario_feed")
 
             # Impede que o usuário reivindique um item associado à própria conta
             if item.usuario_registro == request.user or item.dono == request.user:
                 messages.error(
-                    request, "Você não pode reivindicar um item que já está associado à sua conta."
+                    request,
+                    "Você não pode reivindicar um item que já está associado à sua conta.",
                 )
                 return redirect("usuario_feed")
 
@@ -241,7 +244,8 @@ def reivindicar_item(request, codigo_item):
 
             if not pedido:
                 messages.error(
-                    request, "Informe os motivos pelos quais você acredita que o item é seu."
+                    request,
+                    "Informe os motivos pelos quais você acredita que o item é seu.",
                 )
                 return redirect("reivindicar_item", codigo_item=codigo_item)
 
@@ -257,7 +261,9 @@ def reivindicar_item(request, codigo_item):
             ).exists()
 
             if existe_reivindicacao:
-                messages.warning(request, "Você já possui uma reivindicação para este item.")
+                messages.warning(
+                    request, "Você já possui uma reivindicação para este item."
+                )
                 return redirect("minhas_reivindicacoes")
 
             Reivindicacao.objects.create(
@@ -282,7 +288,8 @@ def reivindicar_item(request, codigo_item):
     # de um item associado à própria conta
     if item.usuario_registro == request.user or item.dono == request.user:
         messages.error(
-            request, "Você não pode reivindicar um item que já está associado à sua conta."
+            request,
+            "Você não pode reivindicar um item que já está associado à sua conta.",
         )
         return redirect("usuario_feed")
 
@@ -330,7 +337,9 @@ def editar_meu_perfil(request):
 
         data_nascimento_texto = request.POST.get("data_nascimento", "").strip()
 
-        data_nascimento = parse_date(data_nascimento_texto) if data_nascimento_texto else None
+        data_nascimento = (
+            parse_date(data_nascimento_texto) if data_nascimento_texto else None
+        )
 
         if not nome or not email:
 
@@ -340,7 +349,11 @@ def editar_meu_perfil(request):
 
             messages.error(request, "Informe uma data de nascimento válida.")
 
-        elif usuario.__class__.objects.filter(email__iexact=email).exclude(pk=usuario.pk).exists():
+        elif (
+            usuario.__class__.objects.filter(email__iexact=email)
+            .exclude(pk=usuario.pk)
+            .exists()
+        ):
 
             messages.error(request, "Este e-mail já está cadastrado.")
 
@@ -453,3 +466,59 @@ def minhas_reivindicacoes(request):
     }
 
     return render(request, "usuario/minhas_reivindicacoes.html", contexto)
+
+
+@usuario_required
+def usuario_detalhar_reivindicacao(request, protocolo):
+    """
+    Exibe os detalhes de uma reivindicação específica feita pelo usuário autenticado.
+    """
+    usuario = request.user
+    cnpj_sessao = request.session.get("instituicao_cnpj")
+    instituicao = None
+
+    if cnpj_sessao:
+        instituicao = usuario.instituicao.filter(cnpj=cnpj_sessao, ativo=True).first()
+
+    if not instituicao:
+        instituicao = usuario.instituicao.filter(ativo=True).first()
+
+    if not instituicao:
+        messages.error(request, "Você não possui vínculo com nenhuma instituição ativa.")
+        return redirect("login")
+
+    # Busca a reivindicação garantindo que pertence ao usuário e à instituição
+    reivindicacao = get_object_or_404(
+        Reivindicacao.objects.select_related(
+            "item", "item__categoria", "local_devolucao"
+        ),
+        protocolo=protocolo,
+        autor=usuario,
+        instituicao=instituicao,
+    )
+
+    contexto = {
+        "instituicao": instituicao,
+        "reivindicacao": reivindicacao,
+    }
+
+    return render(request, "usuario/detalhar_reivindicacao.html", contexto)
+
+
+@usuario_required
+def abrir_reivindicacao(request, uuid_item):
+    """
+    Exibe a página de abertura de reivindicação, onde o usuário pode informar
+    o código do item que deseja reivindicar.
+    """
+    if request.method == "POST":
+        codigo_item = request.POST.get("codigo_item", "").strip()
+
+        if not codigo_item:
+            messages.error(request, "Informe o código do item que deseja reivindicar.")
+            return redirect("usuario_abrir_reivindicacao")
+
+        # Redireciona para a página de detalhes do item para iniciar a reivindicação
+        return redirect("detalhar_item", uuid=codigo_item)
+
+    return render(request, "usuario/abrir_reivindicacao.html")

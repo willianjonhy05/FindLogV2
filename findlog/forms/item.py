@@ -250,7 +250,6 @@ class ServidorItemForm(ItemDatalistMixin, forms.ModelForm):
             )
         return descricao
 
-    
 class ServidorAtualizarItemForm(ItemDatalistMixin, forms.ModelForm):
     class Meta:
         model = Item
@@ -268,37 +267,58 @@ class ServidorAtualizarItemForm(ItemDatalistMixin, forms.ModelForm):
             "descricao",
         ]
         widgets = {
+            "nome": forms.TextInput(attrs={
+                "class": "form-control form-control-custom",
+                "placeholder": "Ex: Garrafa térmica, Mochila preta...",
+                "required": True,
+            }),
             "categoria": forms.TextInput(attrs={
-                "class": "form-control",
+                "class": "form-control form-control-custom",
                 "list": "lista-categorias-item",
                 "placeholder": "Digite para buscar a categoria...",
                 "autocomplete": "off",
                 "required": True,
             }),
-            "nome": forms.TextInput(attrs={"class": "form-control"}),
-            "dono": forms.Select(attrs={"class": "form-select"}),
-            "cor": forms.TextInput(attrs={"class": "form-control"}),
-            "tamanho": forms.TextInput(attrs={"class": "form-control"}),
-            "material": forms.TextInput(attrs={"class": "form-control"}),
-            "marca_ou_modelo": forms.TextInput(attrs={"class": "form-control"}),
+            "foto": forms.FileInput(attrs={
+                "class": "form-control form-control-custom",
+                "accept": "image/*",
+                "capture": "environment",
+            }),
+            "descricao": forms.Textarea(attrs={
+                "class": "form-control form-control-custom",
+                "rows": 4,
+                "placeholder": "Descreva características gerais de onde foi encontrado e do item sem revelar segredos que apenas o dono saberia...",
+                "required": True,
+            }),
+            "dono": forms.Select(attrs={"class": "form-select form-select-custom"}),
             "local": forms.TextInput(attrs={
-                "class": "form-control",
+                "class": "form-control form-control-custom",
                 "list": "lista-salas-item",
                 "placeholder": "Digite para buscar onde foi encontrado... (Opcional)",
                 "autocomplete": "off",
             }),
             "local_guardado": forms.TextInput(attrs={
-                "class": "form-control",
+                "class": "form-control form-control-custom",
                 "list": "lista-salas-item",
                 "placeholder": "Digite para buscar onde está guardado... (Opcional)",
                 "autocomplete": "off",
             }),
-            "foto": forms.ClearableFileInput(attrs={
-                "class": "form-control",
-                "accept": "image/*",
-                "capture": "environment",
+            "marca_ou_modelo": forms.TextInput(attrs={
+                "class": "form-control form-control-custom",
+                "placeholder": "Ex: Invicta, Dell, Samsung...",
             }),
-            "descricao": forms.Textarea(attrs={"class": "form-control", "rows": 4}),
+            "cor": forms.TextInput(attrs={
+                "class": "form-control form-control-custom",
+                "placeholder": "Ex: Azul, Preto, Cinza...",
+            }),
+            "tamanho": forms.TextInput(attrs={
+                "class": "form-control form-control-custom",
+                "placeholder": "Ex: Médio, 500ml, 15 polegadas...",
+            }),
+            "material": forms.TextInput(attrs={
+                "class": "form-control form-control-custom",
+                "placeholder": "Ex: Inox, Plástico, Tecido...",
+            }),
         }
 
     def __init__(self, *args, **kwargs):
@@ -314,3 +334,43 @@ class ServidorAtualizarItemForm(ItemDatalistMixin, forms.ModelForm):
                 instituicao=instituicao,
                 ativo=True,
             ).order_by("nome")
+
+        # Obrigatoriedade explícita no servidor
+        tem_foto_atual = bool(self.instance and self.instance.pk and self.instance.foto)
+
+        self.fields["nome"].required = True
+        self.fields["nome"].error_messages["required"] = "Informe a identificação ou nome do item."
+
+        self.fields["categoria"].required = True
+        self.fields["categoria"].error_messages["required"] = "Selecione uma categoria válida para o item."
+
+        self.fields["descricao"].required = True
+        self.fields["descricao"].error_messages["required"] = (
+            "Informe uma descrição detalhada do item e do contexto em que foi encontrado."
+        )
+
+        # Só exige upload novo se o item ainda não tiver foto salva
+        self.fields["foto"].required = not tem_foto_atual
+        self.fields["foto"].error_messages["required"] = "É obrigatório manter ou anexar uma fotografia do objeto."
+        if not tem_foto_atual:
+            self.fields["foto"].widget.attrs["required"] = True
+
+    def clean_nome(self):
+        nome = (self.cleaned_data.get("nome") or "").strip()
+        if not nome:
+            raise forms.ValidationError("Informe a identificação ou nome do item.")
+        return nome
+
+    def clean_descricao(self):
+        descricao = (self.cleaned_data.get("descricao") or "").strip()
+        if not descricao:
+            raise forms.ValidationError(
+                "Informe uma descrição detalhada do item e do contexto em que foi encontrado."
+            )
+        return descricao
+
+    def clean_foto(self):
+        foto = self.cleaned_data.get("foto")
+        if not foto and not (self.instance and self.instance.foto):
+            raise forms.ValidationError("É obrigatório anexar uma fotografia do objeto.")
+        return foto
