@@ -11,6 +11,8 @@ from django.db.models import Count, Q
 from django.utils import timezone
 from django.utils.timesince import timesince
 
+from ..utils.anonimizacao_imagem import anonimizar_numeros_imagem
+
 
 EXTENSOES_IMAGEM_PERMITIDAS = {".jpg", ".jpeg", ".png", ".webp"}
 FORMATOS_IMAGEM_PERMITIDOS = {"JPEG", "PNG", "WEBP"}
@@ -100,6 +102,7 @@ def processar_imagem_item_webp(
     max_size=(1280, 1280),
     thumb_size=(400, 400),
     ofuscar_thumbnail=False,
+    anonimizar_numeros=False,
 ):
     """
     Remove metadados EXIF, redimensiona e gera:
@@ -111,6 +114,9 @@ def processar_imagem_item_webp(
 
     with Image.open(arquivo) as img_original:
         img_limpa = remover_exif_imagem(img_original)
+
+    if anonimizar_numeros:
+        img_limpa = anonimizar_numeros_imagem(img_limpa)
 
     stem = os.path.splitext(os.path.basename(str(nome_base or "item")))[0] or "item"
 

@@ -122,6 +122,7 @@ class Item(models.Model):
                         self.foto,
                         nome_base=str(self.uuid),
                         ofuscar_thumbnail=self.contem_dados_sensiveis,
+                        anonimizar_numeros=self.contem_dados_sensiveis,
                     )
                     self.foto.save(foto_webp.name, foto_webp, save=False)
                     self.thumbnail.save(thumb_webp.name, thumb_webp, save=False)
