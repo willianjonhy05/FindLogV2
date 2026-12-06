@@ -13,6 +13,7 @@ from findlog.models import (
     Instituicao,
     Item,
     Perfil,
+    Reivindicacao,
     Sala,
     VinculoInstituicao,
 )
@@ -165,7 +166,7 @@ class FrontendRefactorTestCase(TestCase):
             },
         )
         self.assertEqual(resp_post.status_code, 302)
-        reiv = self.usuario.reivindicacoes_feitas.latest("data")
+        reiv = Reivindicacao.objects.filter(autor=self.usuario, item=self.item).latest("data")
         self.assertIn("[Característica oculta / antifraude]: Possui chave menor dourada e etiqueta azul.", reiv.pedido)
 
     def test_cadastro_ultrarrapido_servidor_camera_data_e_sala_memorizada(self):

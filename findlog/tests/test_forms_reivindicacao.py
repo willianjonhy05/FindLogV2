@@ -1,6 +1,6 @@
 from django.test import TestCase
 from django.core.files.uploadedfile import SimpleUploadedFile
-from findlog.models import Reivindicacao, Item, Categoria, Sala, Instituicao, Perfil
+from findlog.models import Reivindicacao, Item, Categoria, Sala, Instituicao, Perfil, VinculoInstituicao
 from findlog.forms.reivindicacao import UsuarioAbrirReivindicacaoForm,ReivindicacaoUpdateForm, ServidorAnaliseReivindicacaoForm  # Ajuste o import conforme a estrutura do seu projeto
 
 
@@ -53,6 +53,7 @@ class ReivindicacaoFormsTestCase(TestCase):
             nome="Servidor Analista",
             tipo=Perfil.TipoUsuario.SERVIDOR
         )
+        VinculoInstituicao.objects.create(perfil=self.responsavel, instituicao=self.instituicao)
 
         self.item = Item.objects.create(
             instituicao=self.instituicao,
