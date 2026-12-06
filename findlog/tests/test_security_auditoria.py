@@ -1,5 +1,7 @@
 from datetime import timedelta
+import importlib
 from io import BytesIO
+import os
 from pathlib import Path
 from unittest.mock import patch
 
@@ -109,14 +111,31 @@ class SecurityAuditoriaTestCase(TestCase):
     # 1. Settings & Ambiente de Produção
     # ==========================================
     def test_settings_producao_hardening(self):
-        self.assertFalse(settings.DEBUG)
-        self.assertNotIn("django_extensions", settings.INSTALLED_APPS)
-        self.assertTrue(settings.SESSION_COOKIE_HTTPONLY)
-        self.assertEqual(settings.SECURE_HSTS_SECONDS, 31536000)
-        self.assertTrue(settings.SECURE_HSTS_INCLUDE_SUBDOMAINS)
-        self.assertTrue(settings.SECURE_HSTS_PRELOAD)
-        self.assertEqual(settings.X_FRAME_OPTIONS, "DENY")
+        import sys
+        import setup.settings as project_settings
 
+        env_producao = {
+            "DEBUG": "False",
+            "SECRET_KEY": "chave-secreta-de-teste-para-auditoria-producao",
+            "ALLOWED_HOSTS": "findlog.com.br,www.findlog.com.br",
+        }
+
+        with patch.object(sys, "argv", ["manage.py", "runserver"]):
+            with patch.dict(os.environ, env_producao, clear=False):
+                importlib.reload(project_settings)
+                try:
+                    self.assertFalse(project_settings.DEBUG)
+                    self.assertNotIn("django_extensions", project_settings.INSTALLED_APPS)
+                    self.assertTrue(project_settings.SESSION_COOKIE_HTTPONLY)
+                    self.assertEqual(project_settings.SECURE_HSTS_SECONDS, 31536000)
+                    self.assertTrue(project_settings.SECURE_HSTS_INCLUDE_SUBDOMAINS)
+                    self.assertTrue(project_settings.SECURE_HSTS_PRELOAD)
+                    self.assertEqual(project_settings.X_FRAME_OPTIONS, "DENY")
+                    self.assertTrue(project_settings.SESSION_COOKIE_SECURE)
+                    self.assertTrue(project_settings.CSRF_COOKIE_SECURE)
+                    self.assertTrue(project_settings.SECURE_SSL_REDIRECT)
+                finally:
+                    importlib.reload(project_settings)
     # ==========================================
     # 2. Controle de Acesso e Prevenção de IDOR
     # ==========================================

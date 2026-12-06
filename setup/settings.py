@@ -49,7 +49,8 @@ ALLOWED_HOSTS = [
 CSRF_TRUSTED_ORIGINS = [
     origin.strip()
     for origin in os.getenv(
-        "CSRF_TRUSTED_ORIGINS", "http://localhost,http://127.0.0.1"
+        "CSRF_TRUSTED_ORIGINS",
+        "http://localhost:8000,http://127.0.0.1:8000,http://localhost,http://127.0.0.1",
     ).split(",")
     if origin.strip()
 ]
@@ -69,8 +70,8 @@ INSTALLED_APPS = [
     'findlog',
 ]
 
-if DEBUG:
-    INSTALLED_APPS.append('django_extensions')
+if DEBUG and not IS_TESTING:
+    INSTALLED_APPS.append("django_extensions")
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
@@ -216,11 +217,18 @@ MEDIA_ROOT = BASE_DIR / 'media'
 # Email
 # https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
 
-MAILERS = {
-    'default': {
-        'BACKEND': 'django.core.mail.backends.console.EmailBackend',
-    },
-}
+if DEBUG:
+    EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
+else:
+    EMAIL_BACKEND = os.getenv('EMAIL_BACKEND', 'django.core.mail.backends.smtp.EmailBackend')
+    EMAIL_HOST = os.getenv('EMAIL_HOST', 'smtp.gmail.com')
+    EMAIL_PORT = int(os.getenv('EMAIL_PORT', 587))
+    EMAIL_USE_TLS = os.getenv('EMAIL_USE_TLS', 'True').strip().lower() in ("true", "1", "yes", "on")
+    EMAIL_HOST_USER = os.getenv('EMAIL_HOST_USER')
+    EMAIL_HOST_PASSWORD = os.getenv('EMAIL_HOST_PASSWORD')
+
+DEFAULT_FROM_EMAIL = os.getenv('EMAIL_HOST_USER', 'noreply@findlog.com.br')
+SERVER_EMAIL = DEFAULT_FROM_EMAIL
 
 # EMAIL_BACKEND = os.getenv('EMAIL_BACKEND')
 # EMAIL_HOST = os.getenv('EMAIL_HOST')
@@ -230,26 +238,15 @@ MAILERS = {
 # EMAIL_HOST_PASSWORD = os.getenv('EMAIL_HOST_PASSWORD') 
 # DEFAULT_FROM_EMAIL = os.getenv('DEFAULT_FROM_EMAIL')
 
-"""
 STORAGES = {
+    "default": {
+        "BACKEND": "django.core.files.storage.FileSystemStorage",
+    },
     "staticfiles": {
         "BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage",
     },
 }
 
-"""
-
-
-MAILERS = {
-    'default': {
-        'BACKEND': os.getenv('EMAIL_BACKEND', 'django.core.mail.backends.smtp.EmailBackend'),
-        'HOST': os.getenv('EMAIL_HOST', 'smtp.gmail.com'),
-        'PORT': int(os.getenv('EMAIL_PORT', 587)),
-        'USE_TLS': os.getenv('EMAIL_USE_TLS', 'True') == 'True',
-        'USERNAME': os.getenv('EMAIL_HOST_USER'),
-        'PASSWORD': os.getenv('EMAIL_HOST_PASSWORD'),
-    }
-}
 
 DEFAULT_FROM_EMAIL = os.getenv('EMAIL_HOST_USER')
 SERVER_EMAIL = os.getenv('EMAIL_HOST_USER')
@@ -259,3 +256,8 @@ SERVER_EMAIL = os.getenv('EMAIL_HOST_USER')
 
 if IS_TESTING:
     WHITENOISE_AUTOREFRESH = True
+
+if "test" in sys.argv:
+    STORAGES["staticfiles"] = {
+        "BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage",
+    }    
