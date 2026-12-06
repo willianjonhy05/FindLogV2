@@ -100,7 +100,13 @@ class UsuarioUrlsIntegrationTestCase(TestCase):
         url = reverse("usuario_detalhar_item", args=[self.item.uuid])
         self.assertEqual(url, f"/findlog/item/{self.item.uuid}/")
         response = self.client.get(url)
-        self.assertEqual(response.status_code, 200)
+        self.assertRedirects(
+            response,
+            reverse(
+                "usuario_detalhar_reivindicacao",
+                args=[self.reivindicacao.protocolo],
+            ),
+        )
 
     def test_url_usuario_abrir_reivindicacao(self):
         item_disponivel = Item.objects.create(

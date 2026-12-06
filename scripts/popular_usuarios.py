@@ -9,6 +9,7 @@ os.environ.setdefault("DJANGO_SETTINGS_MODULE", "setup.settings")  # Ajuste "set
 django.setup()
 
 from findlog.models import Instituicao, Perfil, Sala, VinculoInstituicao
+from scripts import garantir_ambiente_desenvolvimento
 
 
 SENHA_PADRAO = "Teste@123"
@@ -77,6 +78,7 @@ USUARIOS_DADOS = [
 
 
 def executar():
+    garantir_ambiente_desenvolvimento()
     instituicoes = list(Instituicao.objects.filter(ativo=True).order_by("nome"))
 
     if not instituicoes:

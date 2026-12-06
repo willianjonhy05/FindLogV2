@@ -8,6 +8,7 @@ os.environ.setdefault("DJANGO_SETTINGS_MODULE", "setup.settings")  # Ajuste "set
 django.setup()
 
 from scripts import (
+    garantir_ambiente_desenvolvimento,
     popular_instituicoes,
     popular_salas,
     popular_categorias,
@@ -19,6 +20,7 @@ from scripts import (
 
 
 if __name__ == "__main__":
+    garantir_ambiente_desenvolvimento()
     print("=== INICIANDO POPULAÇÃO COMPLETA DO FINDLOG ===\n")
     popular_instituicoes.executar()
     print("\n" + "-" * 50 + "\n")

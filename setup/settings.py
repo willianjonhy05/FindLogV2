@@ -12,8 +12,9 @@ https://docs.djangoproject.com/en/6.1/ref/settings/
 
 from pathlib import Path
 import os
+import sys
 from dotenv import load_dotenv
-from datetime import timedelta
+from django.core.exceptions import ImproperlyConfigured
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -21,27 +22,35 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 
 load_dotenv()
 
+IS_TESTING = "test" in sys.argv
+
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/6.1/howto/deployment/checklist/
 
-# SECURITY WARNING: keep the secret key used in production secret!
-
-SECRET_KEY = os.getenv('SECRET_KEY')
-
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = os.getenv('DEBUG') == 'False'
+DEBUG = os.getenv("DEBUG", "False").strip().lower() in ("true", "1", "yes", "on")
 
-"""ALLOWED_HOSTS = [
+# SECURITY WARNING: keep the secret key used in production secret!
+SECRET_KEY = os.getenv("SECRET_KEY")
+if not SECRET_KEY:
+    if DEBUG or IS_TESTING:
+        SECRET_KEY = "dev-insecure-secret-key-only-for-local-debug-and-tests"
+    else:
+        raise ImproperlyConfigured(
+            "A variável de ambiente SECRET_KEY é obrigatória quando DEBUG=False."
+        )
+
+ALLOWED_HOSTS = [
     host.strip()
-    for host in os.getenv('ALLOWED_HOSTS', 'localhost').split(',')
+    for host in os.getenv("ALLOWED_HOSTS", "localhost,127.0.0.1").split(",")
     if host.strip()
-]"""
-
-ALLOWED_HOSTS = os.getenv('ALLOWED_HOSTS', 'localhost').split(',')
+]
 
 CSRF_TRUSTED_ORIGINS = [
     origin.strip()
-    for origin in os.getenv('CSRF_TRUSTED_ORIGINS', 'http://localhost').split(',')
+    for origin in os.getenv(
+        "CSRF_TRUSTED_ORIGINS", "http://localhost,http://127.0.0.1"
+    ).split(",")
     if origin.strip()
 ]
 
@@ -58,15 +67,12 @@ INSTALLED_APPS = [
     'django.contrib.messages',
     'django.contrib.staticfiles',
     'findlog',
-    'django_extensions',
-    'rest_framework',
-    'rest_framework_simplejwt',    
-    'rest_framework_simplejwt.token_blacklist',
-    'corsheaders'
 ]
 
+if DEBUG:
+    INSTALLED_APPS.append('django_extensions')
+
 MIDDLEWARE = [
-    'corsheaders.middleware.CorsMiddleware',
     'django.middleware.security.SecurityMiddleware',
     'whitenoise.middleware.WhiteNoiseMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
@@ -77,22 +83,6 @@ MIDDLEWARE = [
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
     
 ]
-
-REST_FRAMEWORK = {
-    'DEFAULT_AUTHENTICATION_CLASSES': (
-        'rest_framework_simplejwt.authentication.JWTAuthentication',
-    ),
-    'DEFAULT_PERMISSION_CLASSES': (
-        'rest_framework.permissions.IsAuthenticated',
-    ),
-}
-
-SIMPLE_JWT = {
-    'ACCESS_TOKEN_LIFETIME': timedelta(days=1),      # Token de acesso válido por 1 dia
-    'REFRESH_TOKEN_LIFETIME': timedelta(days=7),     # Token de atualização válido por 7 dias
-    'ROTATE_REFRESH_TOKENS': True,
-    'AUTH_HEADER_TYPES': ('Bearer',),
-}
 
 ROOT_URLCONF = 'setup.urls'
 
@@ -159,6 +149,29 @@ AUTH_PASSWORD_VALIDATORS = [
 
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 
+if not DEBUG:
+    SESSION_COOKIE_HTTPONLY = True
+    SECURE_HSTS_SECONDS = 31536000
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = True
+    SECURE_HSTS_PRELOAD = True
+    X_FRAME_OPTIONS = "DENY"
+    if not IS_TESTING:
+        SECURE_SSL_REDIRECT = True
+        SESSION_COOKIE_SECURE = True
+        CSRF_COOKIE_SECURE = True
+
+PROVISIONAL_PASSWORD_EXPIRATION_MINUTES = int(
+    os.getenv("PROVISIONAL_PASSWORD_EXPIRATION_MINUTES", 15)
+)
+LOGIN_RATE_LIMIT_MAX_ATTEMPTS = int(os.getenv("LOGIN_RATE_LIMIT_MAX_ATTEMPTS", 5))
+LOGIN_RATE_LIMIT_WINDOW_SECONDS = int(os.getenv("LOGIN_RATE_LIMIT_WINDOW_SECONDS", 300))
+PASSWORD_RESET_RATE_LIMIT_MAX_ATTEMPTS = int(
+    os.getenv("PASSWORD_RESET_RATE_LIMIT_MAX_ATTEMPTS", 5)
+)
+PASSWORD_RESET_RATE_LIMIT_WINDOW_SECONDS = int(
+    os.getenv("PASSWORD_RESET_RATE_LIMIT_WINDOW_SECONDS", 900)
+)
+
 # Internationalization
 # https://docs.djangoproject.com/en/6.1/topics/i18n/
 
@@ -169,8 +182,6 @@ TIME_ZONE = 'America/Fortaleza'
 USE_I18N = True
 
 USE_TZ = True
-
-CORS_ALLOW_ALL_ORIGINS = True
 
 LOGIN_URL = "/login/"
 
@@ -231,6 +242,5 @@ SERVER_EMAIL = os.getenv('EMAIL_HOST_USER')
 # CORS_ALLOW_ALL_ORIGINS = os.getenv('CORS_ALLOW_ALL_ORIGINS', 'True') == 'True'
 # WHITENOISE_USE_FINDERS = os.getenv('WHITENOISE_USE_FINDERS', 'True') == True
 
-import sys
-if "test" in sys.argv:
+if IS_TESTING:
     WHITENOISE_AUTOREFRESH = True

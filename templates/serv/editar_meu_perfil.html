@@ -201,10 +201,13 @@
 
 {% block extra_scripts %}
 <script src="{% static 'js/formatar_dados.js' %}"></script>
+{{ user_form.foto.id_for_label|json_script:"perfilFotoInputId" }}
 <script>
     // Pré-visualiza a nova foto selecionada no painel lateral antes do envio
     document.addEventListener("DOMContentLoaded", function () {
-        const inputFoto = document.getElementById("{{ user_form.foto.id_for_label }}");
+        const fotoIdScript = document.getElementById("perfilFotoInputId");
+        const fotoInputId = fotoIdScript ? JSON.parse(fotoIdScript.textContent) : "";
+        const inputFoto = fotoInputId ? document.getElementById(fotoInputId) : null;
         const previewImg = document.getElementById("preview-foto-perfil");
         const placeholder = document.getElementById("placeholder-foto-perfil");
 

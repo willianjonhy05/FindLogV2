@@ -1,5 +1,8 @@
 from django import forms
+from django.core.files.uploadedfile import UploadedFile
+from django.utils import timezone
 from ..models import Item, Categoria, Sala, Perfil
+from ..utils import validar_imagem_upload
 
 
 class ItemUpdateForm(forms.ModelForm):
@@ -11,6 +14,9 @@ class ItemUpdateForm(forms.ModelForm):
             "instituicao",
             "status",
             "dono",
+            "servidor_guarda",
+            "data_hora_encontrado",
+            "contem_dados_sensiveis",
             "tamanho",
             "cor",
             "material",
@@ -27,6 +33,9 @@ class ItemUpdateForm(forms.ModelForm):
             "instituicao": forms.Select(attrs={"class": "form-select form-select-custom"}),
             "status": forms.Select(attrs={"class": "form-select form-select-custom"}),
             "dono": forms.Select(attrs={"class": "form-select form-select-custom"}),
+            "servidor_guarda": forms.Select(attrs={"class": "form-select form-select-custom"}),
+            "data_hora_encontrado": forms.DateTimeInput(format="%Y-%m-%dT%H:%M", attrs={"class": "form-control form-control-custom", "type": "datetime-local"}),
+            "contem_dados_sensiveis": forms.CheckboxInput(attrs={"class": "form-check-input"}),
             "tamanho": forms.TextInput(attrs={"class": "form-control form-control-custom", "placeholder": "Ex: Pequeno, Médio, 15cm"}),
             "cor": forms.TextInput(attrs={"class": "form-control form-control-custom", "placeholder": "Ex: Preto, Azul metálico"}),
             "material": forms.TextInput(attrs={"class": "form-control form-control-custom", "placeholder": "Ex: Plástico, Couro, Metal"}),
@@ -34,9 +43,29 @@ class ItemUpdateForm(forms.ModelForm):
             "local": forms.Select(attrs={"class": "form-select form-select-custom"}),
             "local_guardado": forms.Select(attrs={"class": "form-select form-select-custom"}),
             "data_devolucao": forms.DateTimeInput(attrs={"class": "form-control form-control-custom", "type": "datetime-local"}),
-            "foto": forms.FileInput(attrs={"class": "form-control form-control-custom"}),
+            "foto": forms.FileInput(attrs={"class": "form-control form-control-custom", "accept": "image/jpeg,image/png,image/webp"}),
             "descricao": forms.Textarea(attrs={"class": "form-control form-control-custom", "rows": 4, "placeholder": "Descreva detalhes específicos do item..."}),
         }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["data_hora_encontrado"].required = False
+
+    def clean_data_hora_encontrado(self):
+        return self.cleaned_data.get("data_hora_encontrado") or (
+            self.instance.data_hora_encontrado if self.instance and self.instance.pk else timezone.now()
+        )
+
+    def clean_data_hora_encontrado(self):
+        return self.cleaned_data.get("data_hora_encontrado") or (
+            self.instance.data_hora_encontrado if self.instance and self.instance.pk else timezone.now()
+        )
+
+    def clean_foto(self):
+        foto = self.cleaned_data.get("foto")
+        if isinstance(foto, UploadedFile):
+            validar_imagem_upload(foto)
+        return foto
 
 
 class ItemDatalistMixin:
@@ -154,6 +183,9 @@ class ServidorItemForm(ItemDatalistMixin, forms.ModelForm):
             "status",
             "local",
             "local_guardado",
+            "servidor_guarda",
+            "data_hora_encontrado",
+            "contem_dados_sensiveis",
             "marca_ou_modelo",
             "cor",
             "tamanho",
@@ -202,6 +234,19 @@ class ServidorItemForm(ItemDatalistMixin, forms.ModelForm):
                 "placeholder": "Digite para buscar onde está guardado... (Opcional)",
                 "autocomplete": "off",
             }),
+            "servidor_guarda": forms.Select(attrs={
+                "class": "form-select form-select-custom",
+            }),
+            "data_hora_encontrado": forms.DateTimeInput(
+                format="%Y-%m-%dT%H:%M",
+                attrs={
+                    "class": "form-control form-control-custom",
+                    "type": "datetime-local",
+                },
+            ),
+            "contem_dados_sensiveis": forms.CheckboxInput(attrs={
+                "class": "form-check-input",
+            }),
             "marca_ou_modelo": forms.TextInput(attrs={
                 "class": "form-control form-control-custom",
                 "placeholder": "Ex: Invicta, Dell, Samsung...",
@@ -223,6 +268,20 @@ class ServidorItemForm(ItemDatalistMixin, forms.ModelForm):
     def __init__(self, *args, instituicao=None, user=None, **kwargs):
         super().__init__(*args, **kwargs)
         self._configurar_datalists_item(instituicao=instituicao, user=user)
+
+        if "servidor_guarda" in self.fields:
+            if instituicao:
+                self.fields["servidor_guarda"].queryset = Perfil.objects.filter(
+                    instituicao=instituicao,
+                    tipo=Perfil.TipoUsuario.SERVIDOR,
+                    ativo=True,
+                ).order_by("nome")
+            else:
+                self.fields["servidor_guarda"].queryset = Perfil.objects.none()
+            self.fields["servidor_guarda"].required = False
+
+        if "data_hora_encontrado" in self.fields:
+            self.fields["data_hora_encontrado"].required = False
 
         # Garante obrigatoriedade no servidor além dos atributos HTML
         campos_obrigatorios = {
@@ -250,6 +309,18 @@ class ServidorItemForm(ItemDatalistMixin, forms.ModelForm):
             )
         return descricao
 
+    def clean_data_hora_encontrado(self):
+        return self.cleaned_data.get("data_hora_encontrado") or (
+            self.instance.data_hora_encontrado if self.instance and self.instance.pk else timezone.now()
+        )
+
+    def clean_foto(self):
+        foto = self.cleaned_data.get("foto")
+        if not foto:
+            raise forms.ValidationError("É obrigatório anexar uma fotografia do objeto.")
+        validar_imagem_upload(foto)
+        return foto
+
 class ServidorAtualizarItemForm(ItemDatalistMixin, forms.ModelForm):
     class Meta:
         model = Item
@@ -257,6 +328,9 @@ class ServidorAtualizarItemForm(ItemDatalistMixin, forms.ModelForm):
             "categoria",
             "nome",
             "dono",
+            "servidor_guarda",
+            "data_hora_encontrado",
+            "contem_dados_sensiveis",
             "cor",
             "tamanho",
             "material",
@@ -303,6 +377,19 @@ class ServidorAtualizarItemForm(ItemDatalistMixin, forms.ModelForm):
                 "placeholder": "Digite para buscar onde está guardado... (Opcional)",
                 "autocomplete": "off",
             }),
+            "servidor_guarda": forms.Select(attrs={
+                "class": "form-select form-select-custom",
+            }),
+            "data_hora_encontrado": forms.DateTimeInput(
+                format="%Y-%m-%dT%H:%M",
+                attrs={
+                    "class": "form-control form-control-custom",
+                    "type": "datetime-local",
+                },
+            ),
+            "contem_dados_sensiveis": forms.CheckboxInput(attrs={
+                "class": "form-check-input",
+            }),
             "marca_ou_modelo": forms.TextInput(attrs={
                 "class": "form-control form-control-custom",
                 "placeholder": "Ex: Invicta, Dell, Samsung...",
@@ -328,12 +415,29 @@ class ServidorAtualizarItemForm(ItemDatalistMixin, forms.ModelForm):
 
         self._configurar_datalists_item(instituicao=instituicao, user=user)
 
-        # Restringe também o select de dono aos membros da mesma instituição
-        if instituicao and "dono" in self.fields:
-            self.fields["dono"].queryset = Perfil.objects.filter(
-                instituicao=instituicao,
-                ativo=True,
-            ).order_by("nome")
+        # Restringe também o select de dono e servidor_guarda aos membros da mesma instituição
+        if "dono" in self.fields:
+            if instituicao:
+                self.fields["dono"].queryset = Perfil.objects.filter(
+                    instituicao=instituicao,
+                    ativo=True,
+                ).order_by("nome")
+            else:
+                self.fields["dono"].queryset = Perfil.objects.none()
+
+        if "servidor_guarda" in self.fields:
+            if instituicao:
+                self.fields["servidor_guarda"].queryset = Perfil.objects.filter(
+                    instituicao=instituicao,
+                    tipo=Perfil.TipoUsuario.SERVIDOR,
+                    ativo=True,
+                ).order_by("nome")
+            else:
+                self.fields["servidor_guarda"].queryset = Perfil.objects.none()
+            self.fields["servidor_guarda"].required = False
+
+        if "data_hora_encontrado" in self.fields:
+            self.fields["data_hora_encontrado"].required = False
 
         # Obrigatoriedade explícita no servidor
         tem_foto_atual = bool(self.instance and self.instance.pk and self.instance.foto)
@@ -369,8 +473,15 @@ class ServidorAtualizarItemForm(ItemDatalistMixin, forms.ModelForm):
             )
         return descricao
 
+    def clean_data_hora_encontrado(self):
+        return self.cleaned_data.get("data_hora_encontrado") or (
+            self.instance.data_hora_encontrado if self.instance and self.instance.pk else timezone.now()
+        )
+
     def clean_foto(self):
         foto = self.cleaned_data.get("foto")
         if not foto and not (self.instance and self.instance.foto):
             raise forms.ValidationError("É obrigatório anexar uma fotografia do objeto.")
+        if isinstance(foto, UploadedFile):
+            validar_imagem_upload(foto)
         return foto

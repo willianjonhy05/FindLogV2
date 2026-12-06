@@ -1,13 +1,27 @@
+from datetime import timedelta
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib import messages
+from django.core.paginator import Paginator
+from django.db.models import Count
+from django.http import JsonResponse
 from findlog.forms.auth import LoginForm, EsqueciSenhaForm
 from findlog.forms.contato import ContatoForm
-from findlog.utils import obter_ip_usuario, redirecionar_por_perfil, gerar_senha_provisoria
+from findlog.utils import (
+    _serializar_item_vitrine_publica,
+    filtrar_itens_feed,
+    gerar_senha_provisoria,
+    limpar_rate_limit,
+    obter_ip_usuario,
+    redirecionar_por_perfil,
+    registrar_tentativa_rate_limit,
+    verificar_rate_limit,
+)
 from django.contrib.auth import login, logout
-from findlog.models import Perfil, Instituicao
+from findlog.models import Perfil, Instituicao, Item, Sala
 from django.contrib.auth.decorators import login_required
 from django.template.loader import render_to_string
 from django.utils.html import strip_tags
+from django.utils import timezone
 
 from django.core.mail import send_mail
 
@@ -36,6 +50,9 @@ def index(request):
 
 
 def login_view(request):
+    next_url = (request.GET.get("next") or request.POST.get("next") or "").strip()
+    inst_cnpj = (request.GET.get("inst") or request.POST.get("inst") or "").strip()
+
     if request.user.is_authenticated:
         if not getattr(request.user, "ativo", True) or not request.user.is_active:
             logout(request)
@@ -48,8 +65,32 @@ def login_view(request):
         return redirecionar_por_perfil(request, request.user)
 
     if request.method == "POST":
+        ip_cliente = obter_ip_usuario(request) or "desconhecido"
+        email_tentativa = (request.POST.get("email") or "").strip().lower()
+        chave_conta = f"{ip_cliente}:{email_tentativa}" if email_tentativa else ""
+        limite_login = getattr(settings, "LOGIN_RATE_LIMIT_MAX_ATTEMPTS", 5)
+        janela_login = getattr(settings, "LOGIN_RATE_LIMIT_WINDOW_SECONDS", 300)
+
+        if verificar_rate_limit("login_ip", ip_cliente, limite_login) or (
+            chave_conta and verificar_rate_limit("login_conta", chave_conta, limite_login)
+        ):
+            messages.error(
+                request,
+                "Muitas tentativas de login. Aguarde alguns minutos antes de tentar novamente.",
+            )
+            return render(
+                request,
+                "public/login.html",
+                {"form": LoginForm(), "next_url": next_url, "inst_cnpj": inst_cnpj},
+                status=429,
+            )
+
         form = LoginForm(request.POST)
         if form.is_valid():
+            limpar_rate_limit("login_ip", ip_cliente)
+            if chave_conta:
+                limpar_rate_limit("login_conta", chave_conta)
+
             usuario = form.user
 
             # Verificação de Perfil Ativo
@@ -74,6 +115,11 @@ def login_view(request):
                 request,
                 f"Bem-vindo(a) de volta, {usuario.primeiro_nome or usuario.nome or usuario.username}!",
             )
+            if getattr(usuario, "senha_provisoria_expira_em", None):
+                messages.warning(
+                    request,
+                    "Você acessou com uma senha provisória de curta duração. Altere sua senha nas configurações do seu perfil.",
+                )
 
             # 2. Fluxo direto para Superusuário / Administrador (sem vínculo fixo na sessão)
             is_admin = usuario.is_superuser or usuario.tipo == Perfil.TipoUsuario.ADMINISTRADOR
@@ -90,6 +136,14 @@ def login_view(request):
             total_inst = instituicoes_disponiveis.count()
             request.session["total_instituicoes"] = total_inst
 
+            inst_param = (request.GET.get("inst") or request.POST.get("inst") or "").strip()
+            if inst_param:
+                inst_pre_selecionada = instituicoes_disponiveis.filter(cnpj=inst_param).first()
+                if inst_pre_selecionada:
+                    request.session["instituicao_cnpj"] = inst_pre_selecionada.cnpj
+                    request.session["instituicao_nome"] = inst_pre_selecionada.nome
+                    return redirecionar_por_perfil(request, usuario)
+
             if total_inst > 1:
                 # Mais de uma instituição vinculada: escolhe primeiro
                 return redirect("selecionar_instituicao")
@@ -105,11 +159,18 @@ def login_view(request):
                 request.session["instituicao_nome"] = None
                 return redirecionar_por_perfil(request, usuario)
         else:
+            registrar_tentativa_rate_limit("login_ip", ip_cliente, janela_login)
+            if chave_conta:
+                registrar_tentativa_rate_limit("login_conta", chave_conta, janela_login)
             messages.error(request, "Falha na autenticação. Verifique os dados informados.")
     else:
         form = LoginForm()
 
-    return render(request, "public/login.html", {"form": form})
+    return render(
+        request,
+        "public/login.html",
+        {"form": form, "next_url": next_url, "inst_cnpj": inst_cnpj},
+    )
 
 
 @login_required
@@ -160,9 +221,39 @@ def esqueci_senha_view(request):
         return redirect("login")
 
     if request.method == "POST":
+        ip_cliente = obter_ip_usuario(request) or "desconhecido"
+        limite_reset = getattr(settings, "PASSWORD_RESET_RATE_LIMIT_MAX_ATTEMPTS", 5)
+        janela_reset = getattr(settings, "PASSWORD_RESET_RATE_LIMIT_WINDOW_SECONDS", 900)
+
+        if verificar_rate_limit("esqueci_ip", ip_cliente, limite_reset):
+            messages.error(
+                request,
+                "Muitas solicitações de recuperação de senha. Aguarde alguns minutos antes de tentar novamente.",
+            )
+            return render(
+                request,
+                "public/esqueci_senha.html",
+                {"form": EsqueciSenhaForm()},
+                status=429,
+            )
+
         form = EsqueciSenhaForm(request.POST)
         if form.is_valid():
             identificador = form.cleaned_data["identificador"]
+            if verificar_rate_limit("esqueci_id", identificador, limite_reset):
+                messages.error(
+                    request,
+                    "Muitas solicitações para esta conta. Aguarde alguns minutos antes de tentar novamente.",
+                )
+                return render(
+                    request,
+                    "public/esqueci_senha.html",
+                    {"form": form},
+                    status=429,
+                )
+
+            registrar_tentativa_rate_limit("esqueci_ip", ip_cliente, janela_reset)
+            registrar_tentativa_rate_limit("esqueci_id", identificador, janela_reset)
 
             # Busca por e-mail ou por CPF
             usuario = (
@@ -172,10 +263,16 @@ def esqueci_senha_view(request):
 
             # Só processa se o usuário existir e estiver ativo
             if usuario and getattr(usuario, "ativo", True) and usuario.is_active:
-                # 1. Gera e grava a senha temporária
+                expiracao_minutos = getattr(
+                    settings, "PROVISIONAL_PASSWORD_EXPIRATION_MINUTES", 15
+                )
+                # 1. Gera e grava a senha temporária com expiração curta
                 nova_senha = gerar_senha_provisoria()
                 usuario.set_password(nova_senha)
-                usuario.save()
+                usuario.senha_provisoria_expira_em = timezone.now() + timedelta(
+                    minutes=expiracao_minutos
+                )
+                usuario.save(update_fields=["password", "senha_provisoria_expira_em"])
 
                 # 2. Renderiza o conteúdo do e-mail
                 url_login = request.build_absolute_uri(
@@ -185,6 +282,7 @@ def esqueci_senha_view(request):
                     "usuario": usuario,
                     "senha_provisoria": nova_senha,
                     "url_login": url_login,
+                    "expiracao_minutos": expiracao_minutos,
                 }
 
                 corpo_html = render_to_string("public/senha_provisoria.html", contexto_email)
@@ -217,3 +315,77 @@ def esqueci_senha_view(request):
         form = EsqueciSenhaForm()
 
     return render(request, "public/esqueci_senha.html", {"form": form})
+
+
+def vitrine_publica_view(request, slug_instituicao):
+    """
+    Vitrine pública somente leitura de itens encontrados de uma instituição/campus,
+    acessível diretamente via QR Code nos murais dos prédios sem exigir login.
+    Oculta dados pessoais de quem encontrou ou cadastrou o item e protege itens LGPD.
+    """
+    instituicao = get_object_or_404(Instituicao, slug=slug_instituicao, ativo=True)
+
+    base_qs = Item.objects.filter(
+        instituicao=instituicao,
+        status=Item.StatusItem.ENCONTRADO,
+    ).select_related("categoria", "local", "instituicao")
+
+    predio_filtro = request.GET.get("predio", "").strip()
+    termo_busca = request.GET.get("q", "").strip()
+    categoria_filtro = request.GET.get("categoria", "").strip()
+    ordem = request.GET.get("ordem", "recent").strip()
+
+    itens_qs = filtrar_itens_feed(
+        base_qs,
+        termo_busca=termo_busca,
+        categoria_filtro=categoria_filtro,
+        ordem=ordem,
+        predio_filtro=predio_filtro,
+    )
+
+    paginator = Paginator(itens_qs, 12)
+    page_obj = paginator.get_page(request.GET.get("page", 1))
+
+    if request.GET.get("format") == "json":
+        return JsonResponse(
+            {
+                "itens": [_serializar_item_vitrine_publica(item) for item in page_obj],
+                "has_next": page_obj.has_next(),
+                "next_page": page_obj.next_page_number() if page_obj.has_next() else None,
+                "total_itens": paginator.count,
+            }
+        )
+
+    predios_disponiveis = list(
+        Sala.objects.filter(instituicao=instituicao, ativa=True)
+        .exclude(predio="")
+        .values_list("predio", flat=True)
+        .distinct()
+        .order_by("predio")
+    )
+
+    categorias_resumo = (
+        base_qs.values("categoria__nome")
+        .annotate(total=Count("pk"))
+        .order_by("categoria__nome")
+    )
+    categorias_disponiveis = [
+        {"nome": row["categoria__nome"] or "Sem categoria", "total": row["total"]}
+        for row in categorias_resumo
+    ]
+
+    contexto = {
+        "instituicao": instituicao,
+        "itens": page_obj,
+        "total_itens": paginator.count,
+        "has_next": page_obj.has_next(),
+        "next_page": page_obj.next_page_number() if page_obj.has_next() else "",
+        "predio_filtro": predio_filtro,
+        "termo_busca": termo_busca,
+        "categoria_filtro": categoria_filtro,
+        "ordem": ordem,
+        "predios_disponiveis": predios_disponiveis,
+        "categorias_disponiveis": categorias_disponiveis,
+        "token_convite": instituicao.token_convite,
+    }
+    return render(request, "public/vitrine.html", contexto)

@@ -8,6 +8,7 @@ os.environ.setdefault("DJANGO_SETTINGS_MODULE", "setup.settings")
 django.setup()
 
 from findlog.models import Categoria
+from scripts import garantir_ambiente_desenvolvimento
 
 
 CATEGORIAS_DADOS = [
@@ -40,6 +41,7 @@ CATEGORIAS_DADOS = [
 
 
 def executar():
+    garantir_ambiente_desenvolvimento()
     criadas = 0
     existentes = 0
 

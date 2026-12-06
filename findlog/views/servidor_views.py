@@ -16,7 +16,7 @@ from ..forms.perfil import (
 )
 from ..forms.reivindicacao import ServidorAnaliseReivindicacaoForm
 from ..forms.sala import ServidorSalaForm, ServidorUpdateSalaForm
-from ..models import Categoria, Item, Perfil, Reivindicacao, Sala
+from ..models import Categoria, HistoricoMovimentacaoItem, Item, Perfil, Reivindicacao, Sala
 from ..utils import (
     _obter_instituicao_servidor,
     _obter_perfil_servidor,
@@ -88,6 +88,13 @@ def servidor_painel(request):
     link_convite_servidor = request.build_absolute_uri(
         reverse("novo_servidor_instituicao", kwargs={"token": token})
     )
+    link_vitrine_publica = (
+        request.build_absolute_uri(
+            reverse("vitrine_publica", kwargs={"slug_instituicao": instituicao.slug})
+        )
+        if instituicao.slug
+        else ""
+    )
 
     context = {
         "instituicao": instituicao,
@@ -99,8 +106,12 @@ def servidor_painel(request):
         "ultimos_itens": ultimos_itens,
         "link_convite_usuario": link_convite_usuario,
         "link_convite_servidor": link_convite_servidor,
+        "link_vitrine_publica": link_vitrine_publica,
         "qrcode_usuario": gerar_qrcode_base64(link_convite_usuario),
         "qrcode_servidor": gerar_qrcode_base64(link_convite_servidor),
+        "qrcode_vitrine_publica": (
+            gerar_qrcode_base64(link_vitrine_publica) if link_vitrine_publica else ""
+        ),
     }
     return render(request, "serv/index.html", context)
 
@@ -439,10 +450,41 @@ def servidor_cadastra_item(request):
             user=usuario,
         )
         if form.is_valid():
-            item = form.save(commit=False)
-            item.instituicao = instituicao
-            item.usuario_registro = usuario
-            item.save()
+            with transaction.atomic():
+                item = form.save(commit=False)
+                item.instituicao = instituicao
+                item.usuario_registro = usuario
+                if not item.servidor_guarda and usuario.tipo == Perfil.TipoUsuario.SERVIDOR:
+                    item.servidor_guarda = usuario
+                item.save()
+
+                local_destino = item.local_guardado or item.local
+                partes_obs = ["Item cadastrado no sistema."]
+                if item.local:
+                    partes_obs.append(f"Encontrado em: {item.local.nome} (Prédio {item.local.predio}).")
+                if item.local_guardado:
+                    partes_obs.append(f"Guardado em: {item.local_guardado.nome}.")
+                if item.servidor_guarda:
+                    partes_obs.append(f"Guarda atribuída a: {item.servidor_guarda.nome or item.servidor_guarda.username}.")
+
+                item.registrar_movimentacao(
+                    tipo_evento=HistoricoMovimentacaoItem.TipoEvento.CADASTRO,
+                    autor=usuario,
+                    local_origem=item.local,
+                    local_destino=local_destino,
+                    servidor_responsavel=item.servidor_guarda,
+                    status_novo=item.status,
+                    observacao=" ".join(partes_obs),
+                )
+
+            if item.local_guardado:
+                request.session[f"ultimo_local_guardado_{instituicao.cnpj}"] = (
+                    ServidorItemForm._formatar_rotulo_sala(item.local_guardado)
+                )
+            if item.local:
+                request.session[f"ultimo_local_encontrado_{instituicao.cnpj}"] = (
+                    ServidorItemForm._formatar_rotulo_sala(item.local)
+                )
 
             messages.success(
                 request,
@@ -452,9 +494,25 @@ def servidor_cadastra_item(request):
 
         messages.error(request, "Por favor, corrija os erros apontados no formulário.")
     else:
-        dados_iniciais = {"status": Item.StatusItem.ENCONTRADO}
-        if usuario.sala and usuario.sala.instituicao == instituicao and usuario.sala.ativa:
+        ultimo_local_guardado = request.session.get(
+            f"ultimo_local_guardado_{instituicao.cnpj}", ""
+        )
+        ultimo_local_encontrado = request.session.get(
+            f"ultimo_local_encontrado_{instituicao.cnpj}", ""
+        )
+
+        dados_iniciais = {
+            "status": Item.StatusItem.ENCONTRADO,
+            "data_hora_encontrado": timezone.localtime().strftime("%Y-%m-%dT%H:%M"),
+        }
+        if usuario.tipo == Perfil.TipoUsuario.SERVIDOR:
+            dados_iniciais["servidor_guarda"] = usuario.pk
+        if ultimo_local_guardado:
+            dados_iniciais["local_guardado"] = ultimo_local_guardado
+        elif usuario.sala and usuario.sala.instituicao == instituicao and usuario.sala.ativa:
             dados_iniciais["local_guardado"] = ServidorItemForm._formatar_rotulo_sala(usuario.sala)
+        if ultimo_local_encontrado:
+            dados_iniciais["local"] = ultimo_local_encontrado
 
         form = ServidorItemForm(
             initial=dados_iniciais,
@@ -486,6 +544,7 @@ def servidor_detalhes_item(request, uuid):
             "local",
             "local_guardado",
             "usuario_registro",
+            "servidor_guarda",
             "dono",
         ),
         uuid=uuid,
@@ -497,6 +556,9 @@ def servidor_detalhes_item(request, uuid):
         .select_related("autor", "responsavel_admin", "local_devolucao")
         .order_by("-data")
     )
+    historicos = item.historicos_movimentacao.select_related(
+        "autor", "local_origem", "local_destino", "servidor_responsavel"
+    )
 
     status_filtro = request.GET.get("status", "").strip()
     if status_filtro.isdigit() and int(status_filtro) in Reivindicacao.StatusReivindicacao.values:
@@ -507,6 +569,7 @@ def servidor_detalhes_item(request, uuid):
     context = {
         "instituicao": instituicao,
         "item": item,
+        "historicos": historicos,
         "reivindicacoes": page_obj,
         "page_obj": page_obj,
         "status_filtro": status_filtro,
@@ -530,6 +593,10 @@ def servidor_atualizar_item(request, uuid):
     )
 
     if request.method == "POST":
+        local_guardado_anterior = item.local_guardado
+        servidor_guarda_anterior = item.servidor_guarda
+        status_anterior = item.status
+
         form = ServidorAtualizarItemForm(
             request.POST,
             request.FILES,
@@ -538,7 +605,58 @@ def servidor_atualizar_item(request, uuid):
             user=request.user,
         )
         if form.is_valid():
-            item_atualizado = form.save()
+            with transaction.atomic():
+                item_atualizado = form.save()
+                mudou_guarda = (
+                    item_atualizado.local_guardado != local_guardado_anterior
+                    or item_atualizado.servidor_guarda != servidor_guarda_anterior
+                )
+                mudou_status = item_atualizado.status != status_anterior
+
+                if mudou_guarda:
+                    obs_guarda = []
+                    if item_atualizado.local_guardado != local_guardado_anterior:
+                        origem_nome = local_guardado_anterior.nome if local_guardado_anterior else "não informado"
+                        destino_nome = item_atualizado.local_guardado.nome if item_atualizado.local_guardado else "não informado"
+                        obs_guarda.append(f"Local de guarda alterado de '{origem_nome}' para '{destino_nome}'.")
+                    if item_atualizado.servidor_guarda != servidor_guarda_anterior:
+                        serv_novo = (
+                            item_atualizado.servidor_guarda.nome or item_atualizado.servidor_guarda.username
+                            if item_atualizado.servidor_guarda
+                            else "não atribuído"
+                        )
+                        obs_guarda.append(f"Responsável pela guarda atualizado para: {serv_novo}.")
+                    item_atualizado.registrar_movimentacao(
+                        tipo_evento=HistoricoMovimentacaoItem.TipoEvento.TRANSFERENCIA_GUARDA,
+                        autor=request.user,
+                        local_origem=local_guardado_anterior,
+                        local_destino=item_atualizado.local_guardado,
+                        servidor_responsavel=item_atualizado.servidor_guarda,
+                        status_anterior=status_anterior,
+                        status_novo=item_atualizado.status,
+                        observacao=" ".join(obs_guarda),
+                    )
+                elif mudou_status:
+                    item_atualizado.registrar_movimentacao(
+                        tipo_evento=HistoricoMovimentacaoItem.TipoEvento.MUDANCA_STATUS,
+                        autor=request.user,
+                        local_destino=item_atualizado.local_guardado,
+                        servidor_responsavel=item_atualizado.servidor_guarda,
+                        status_anterior=status_anterior,
+                        status_novo=item_atualizado.status,
+                        observacao=f"Status atualizado para {item_atualizado.get_status_display()}.",
+                    )
+                else:
+                    item_atualizado.registrar_movimentacao(
+                        tipo_evento=HistoricoMovimentacaoItem.TipoEvento.EDICAO,
+                        autor=request.user,
+                        local_destino=item_atualizado.local_guardado,
+                        servidor_responsavel=item_atualizado.servidor_guarda,
+                        status_anterior=status_anterior,
+                        status_novo=item_atualizado.status,
+                        observacao="Dados cadastrais do item atualizados.",
+                    )
+
             messages.success(
                 request,
                 f'Os dados do item "{item_atualizado.nome or item_atualizado.codigo}" foram atualizados com sucesso.',
@@ -1047,6 +1165,9 @@ def servidor_alterar_senha(request):
         form = ServidorAlterarSenhaForm(user=request.user, data=request.POST)
         if form.is_valid():
             user = form.save()
+            if getattr(user, "senha_provisoria_expira_em", None) is not None:
+                user.senha_provisoria_expira_em = None
+                user.save(update_fields=["senha_provisoria_expira_em"])
             update_session_auth_hash(request, user)
             messages.success(request, "Sua senha foi alterada com sucesso.")
             return redirect("servidor_visualizar_meu_perfil")

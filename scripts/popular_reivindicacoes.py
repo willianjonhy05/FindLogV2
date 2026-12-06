@@ -10,6 +10,7 @@ os.environ.setdefault("DJANGO_SETTINGS_MODULE", "setup.settings")  # Ajuste "set
 django.setup()
 
 from findlog.models import Item, Perfil, Sala, Reivindicacao
+from scripts import garantir_ambiente_desenvolvimento
 
 
 CENARIOS_REIVINDICACAO = [
@@ -117,6 +118,7 @@ CENARIOS_REIVINDICACAO = [
 
 
 def executar():
+    garantir_ambiente_desenvolvimento()
     itens = list(Item.objects.filter(status=Item.StatusItem.ENCONTRADO).order_by("data_registro"))
     if not itens:
         print("[!] Nenhum item disponível encontrado. Execute 'popular_itens.py' primeiro.")

@@ -1,7 +1,13 @@
 from django.db import models
 from django.core import signing
 from django.core.signing import BadSignature, SignatureExpired
-from ..utils import validar_cnpj, apenas_digitos, formatar_cnpj, formatar_telefone
+from ..utils import (
+    apenas_digitos,
+    formatar_cnpj,
+    formatar_telefone,
+    gerar_slug_unico,
+    validar_cnpj,
+)
 
 
 class Instituicao(models.Model):
@@ -9,6 +15,9 @@ class Instituicao(models.Model):
         "CNPJ da Instituição", max_length=14, primary_key=True, validators=[validar_cnpj]
     )
     nome = models.CharField("Nome da Instituição", max_length=255)
+    slug = models.SlugField(
+        "Slug", max_length=160, unique=True, editable=False, blank=True, null=True
+    )
     endereco = models.CharField(
         "Endereço da Instituição",
         max_length=100,
@@ -16,6 +25,11 @@ class Instituicao(models.Model):
     )
     telefone = models.CharField("Telefone", max_length=20, blank=True)
     email = models.EmailField("E-mail")
+    prazo_arquivamento_dias = models.PositiveIntegerField(
+        "Prazo de arquivamento de itens (dias)",
+        default=90,
+        help_text="Quantidade de dias após os quais itens não reclamados serão arquivados.",
+    )
     ativo = models.BooleanField(default=True)
     data_criacao = models.DateTimeField("Data de cadastro", auto_now_add=True)
 
@@ -29,6 +43,10 @@ class Instituicao(models.Model):
 
     def save(self, *args, **kwargs):
         self._sanitizar_campos()
+        if not self.slug:
+            self.slug = gerar_slug_unico(
+                Instituicao, self, campo_origem="nome", campo_slug="slug"
+            )
         self.full_clean()
         super().save(*args, **kwargs)
 

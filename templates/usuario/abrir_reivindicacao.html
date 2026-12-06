@@ -114,12 +114,19 @@
       </header>
 
       <div class="usr-opn-form-body">
-        <!-- Aviso resumo fixo no topo do formulário -->
+        <!-- Aviso de local e horário de retirada + resumo fixo -->
         <div class="usr-opn-info-banner" role="note">
-          <i class="bi bi-info-circle-fill" aria-hidden="true"></i>
-          <span>
-            Informações precisas e detalhadas agilizam a confirmação de propriedade e a liberação do item pela equipe.
-          </span>
+          <i class="bi bi-geo-alt-fill" aria-hidden="true"></i>
+          <div>
+            <strong>Onde e quando retirar após aprovação:</strong>
+            {% if item.local_guardado %}
+              {{ item.local_guardado.nome }} (Prédio {{ item.local_guardado.predio }}{% if item.local_guardado.andar %}, {{ item.local_guardado.andar }}{% endif %}) &mdash;
+            {% else %}
+              Recepção / Setor de Achados e Perdidos &mdash;
+            {% endif %}
+            {{ instituicao.endereco|default:"Campus institucional" }}.
+            Atendimento de <strong>segunda a sexta-feira, das 08h às 17h</strong>, mediante apresentação de documento oficial com foto.
+          </div>
         </div>
 
         <form method="post"
@@ -180,7 +187,37 @@
             {% endif %}
           </div>
 
-          <!-- Campo 2: Anexo de comprovante (opcional) -->
+          <!-- Campo 2: Característica oculta antifraude (obrigatório) -->
+          <div class="usr-opn-field{% if form.caracteristica_oculta.errors %} usr-opn-has-error{% endif %}">
+            <label for="id_caracteristica_oculta" class="usr-opn-label">
+              Característica oculta que não aparece na foto (validação antifraude)
+              <span class="usr-opn-required" aria-hidden="true">*</span>
+            </label>
+
+            <textarea name="caracteristica_oculta"
+                      id="id_caracteristica_oculta"
+                      rows="2"
+                      class="usr-opn-textarea"
+                      placeholder="Ex: adesivo interno, conteúdo do bolso, nome gravado atrás, avaria não visível na foto..."
+                      required
+                      aria-describedby="opnOcultaHint{% if form.caracteristica_oculta.errors %} opnOcultaErrors{% endif %}"
+                      {% if form.caracteristica_oculta.errors %}aria-invalid="true"{% endif %}>{{ form.caracteristica_oculta.value|default:'' }}</textarea>
+
+            <div class="usr-opn-counter-row" id="opnOcultaHint">
+              <span class="usr-opn-counter-hint">
+                <i class="bi bi-shield-check me-1 text-primary" aria-hidden="true"></i>
+                Obrigatório para confirmar que você é o verdadeiro proprietário (mínimo 8 caracteres).
+              </span>
+            </div>
+
+            {% if form.caracteristica_oculta.errors %}
+              <div class="usr-opn-errors" id="opnOcultaErrors" role="alert">
+                {{ form.caracteristica_oculta.errors }}
+              </div>
+            {% endif %}
+          </div>
+
+          <!-- Campo 3: Anexo de comprovante (opcional) -->
           <div class="usr-opn-field{% if form.anexos.errors %} usr-opn-has-error{% endif %}">
             <div class="usr-opn-label-row">
               <label for="id_anexos" class="usr-opn-label">

@@ -7,11 +7,16 @@ from .models import Perfil
 
 def superuser_required(view_func=None, redirect_field_name="next", login_url="login"):
     """
-    Decorador que verifica se o usuário autenticado é superusuário.
+    Decorador que verifica se o usuário autenticado é superusuário ativo.
     Caso não seja, redireciona para login_url.
     """
     actual_decorator = user_passes_test(
-        lambda u: u.is_authenticated and u.is_superuser,
+        lambda u: (
+            u.is_authenticated
+            and u.is_superuser
+            and u.is_active
+            and getattr(u, "ativo", True)
+        ),
         login_url=login_url,
         redirect_field_name=redirect_field_name,
     )

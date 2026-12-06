@@ -70,9 +70,12 @@ class Reivindicacao(models.Model):
                 raise ValidationError("A reivindicação deve pertencer à mesma instituição do item.")
 
     def save(self, *args, **kwargs):
+        from .historico import HistoricoMovimentacaoItem
+
+        eh_criacao = self.pk is None
         status_anterior = None
 
-        if self.pk:
+        if not eh_criacao:
             status_anterior = (
                 Reivindicacao.objects.filter(pk=self.pk)
                 .values_list("status", flat=True)
@@ -90,12 +93,46 @@ class Reivindicacao(models.Model):
 
             super().save(*args, **kwargs)
 
+            if eh_criacao:
+                self.item.registrar_movimentacao(
+                    tipo_evento=HistoricoMovimentacaoItem.TipoEvento.REIVINDICACAO,
+                    autor=self.autor,
+                    local_destino=self.item.local_guardado,
+                    servidor_responsavel=self.item.servidor_guarda,
+                    status_anterior=self.item.status,
+                    status_novo=self.item.status,
+                    observacao=f"Reivindicação #{self.protocolo} aberta pelo solicitante.",
+                )
+
             # Cenário 1: Reivindicação marcada como CONCLUÍDA
             if self.status == self.StatusReivindicacao.CONCLUIDA:
+                item_status_anterior = self.item.status
                 # Atualiza o item para DEVOLVIDO
                 if self.item.status != Item.StatusItem.DEVOLVIDO:
                     self.item.status = Item.StatusItem.DEVOLVIDO
-                    self.item.save(update_fields=["status"])
+                    self.item.dono = self.autor
+                    if self.data_devolucao and not self.item.data_devolucao:
+                        self.item.data_devolucao = self.data_devolucao
+                    self.item.save(update_fields=["status", "dono", "data_devolucao"])
+
+                if status_anterior != self.StatusReivindicacao.CONCLUIDA:
+                    self.item.registrar_movimentacao(
+                        tipo_evento=HistoricoMovimentacaoItem.TipoEvento.DEVOLUCAO,
+                        autor=self.responsavel_admin,
+                        local_origem=self.item.local_guardado,
+                        local_destino=self.local_devolucao,
+                        servidor_responsavel=self.responsavel_admin or self.item.servidor_guarda,
+                        status_anterior=item_status_anterior,
+                        status_novo=Item.StatusItem.DEVOLVIDO,
+                        observacao=(
+                            f"Item entregue mediante protocolo #{self.protocolo}"
+                            + (
+                                f" (retirada em {self.local_devolucao.nome})."
+                                if self.local_devolucao
+                                else "."
+                            )
+                        ),
+                    )
 
                 # Rejeita todas as outras reivindicações ainda abertas para o mesmo item
                 outras_abertas = Reivindicacao.objects.filter(
@@ -126,6 +163,15 @@ class Reivindicacao(models.Model):
                 if not existe_outra_concluida and self.item.status == Item.StatusItem.DEVOLVIDO:
                     self.item.status = Item.StatusItem.ENCONTRADO
                     self.item.save(update_fields=["status"])
+                    self.item.registrar_movimentacao(
+                        tipo_evento=HistoricoMovimentacaoItem.TipoEvento.MUDANCA_STATUS,
+                        autor=self.responsavel_admin,
+                        local_destino=self.item.local_guardado,
+                        servidor_responsavel=self.responsavel_admin or self.item.servidor_guarda,
+                        status_anterior=Item.StatusItem.DEVOLVIDO,
+                        status_novo=Item.StatusItem.ENCONTRADO,
+                        observacao=f"Conclusão do protocolo #{self.protocolo} revertida; item retornou para Encontrado.",
+                    )
 
                     # Reabre apenas as reivindicações que foram rejeitadas pela mensagem automática
                     # (preservando as que tinham sido rejeitadas manualmente por outros motivos)
@@ -136,6 +182,46 @@ class Reivindicacao(models.Model):
                     ).exclude(pk=self.pk).update(
                         status=self.StatusReivindicacao.EM_ANALISE,
                         resposta_admin="",
+                    )
+
+            elif status_anterior is not None and self.status != status_anterior:
+                if self.status == self.StatusReivindicacao.APROVADA:
+                    self.item.registrar_movimentacao(
+                        tipo_evento=HistoricoMovimentacaoItem.TipoEvento.REIVINDICACAO,
+                        autor=self.responsavel_admin,
+                        local_origem=self.item.local_guardado,
+                        local_destino=self.local_devolucao,
+                        servidor_responsavel=self.responsavel_admin or self.item.servidor_guarda,
+                        status_anterior=self.item.status,
+                        status_novo=self.item.status,
+                        observacao=(
+                            f"Reivindicação #{self.protocolo} aprovada"
+                            + (
+                                f" com retirada em {self.local_devolucao.nome}."
+                                if self.local_devolucao
+                                else "."
+                            )
+                        ),
+                    )
+                elif self.status == self.StatusReivindicacao.REJEITADA:
+                    self.item.registrar_movimentacao(
+                        tipo_evento=HistoricoMovimentacaoItem.TipoEvento.REIVINDICACAO,
+                        autor=self.responsavel_admin,
+                        local_destino=self.item.local_guardado,
+                        servidor_responsavel=self.responsavel_admin or self.item.servidor_guarda,
+                        status_anterior=self.item.status,
+                        status_novo=self.item.status,
+                        observacao=f"Reivindicação #{self.protocolo} rejeitada.",
+                    )
+                elif self.status == self.StatusReivindicacao.CANCELADA:
+                    self.item.registrar_movimentacao(
+                        tipo_evento=HistoricoMovimentacaoItem.TipoEvento.REIVINDICACAO,
+                        autor=self.autor,
+                        local_destino=self.item.local_guardado,
+                        servidor_responsavel=self.item.servidor_guarda,
+                        status_anterior=self.item.status,
+                        status_novo=self.item.status,
+                        observacao=f"Reivindicação #{self.protocolo} cancelada pelo solicitante.",
                     )
 
     class Meta:

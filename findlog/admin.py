@@ -10,6 +10,7 @@ from .models import (
     Perfil,
     VinculoInstituicao,
     Item,
+    HistoricoMovimentacaoItem,
     Reivindicacao,
     Contato,
 )
@@ -41,15 +42,15 @@ class ReivindicacaoItemInline(admin.StackedInline):
 
 @admin.register(Instituicao)
 class InstituicaoAdmin(admin.ModelAdmin):
-    list_display = ("nome", "cnpj_exibicao", "telefone_formatado", "email", "ativo", "data_criacao")
+    list_display = ("nome", "slug", "cnpj_exibicao", "prazo_arquivamento_dias", "telefone_formatado", "email", "ativo", "data_criacao")
     list_filter = ("ativo", "data_criacao")
-    search_fields = ("nome", "cnpj", "email")
-    readonly_fields = ("data_criacao", "cnpj_formatado", "telefone_formatado")
+    search_fields = ("nome", "slug", "cnpj", "email")
+    readonly_fields = ("slug", "data_criacao", "cnpj_formatado", "telefone_formatado")
     fieldsets = (
-        ("Identificação", {"fields": ("nome", "cnpj", "cnpj_formatado", "ativo")}),
+        ("Identificação", {"fields": ("nome", "slug", "cnpj", "cnpj_formatado", "ativo")}),
         (
-            "Contato e Localização",
-            {"fields": ("endereco", "telefone", "telefone_formatado", "email")},
+            "Contato, Localização e Ciclo de Vida",
+            {"fields": ("endereco", "telefone", "telefone_formatado", "email", "prazo_arquivamento_dias")},
         ),
         ("Metadados", {"fields": ("data_criacao",), "classes": ("collapse",)}),
     )
@@ -208,17 +209,18 @@ class ItemAdmin(admin.ModelAdmin):
         "categoria",
         "instituicao",
         "usuario_registro",
+        "servidor_guarda",
         "dono",
         "local",
         "local_guardado",
     ]
-    readonly_fields = ("uuid", "codigo", "data_registro", "preview_foto")
+    readonly_fields = ("uuid", "codigo", "criado_em", "data_registro", "preview_foto")
     date_hierarchy = "data_registro"
 
     fieldsets = (
         (
             "Identificação do Item",
-            {"fields": ("uuid", "codigo", "status", "nome", "categoria", "instituicao")},
+            {"fields": ("uuid", "codigo", "status", "nome", "categoria", "instituicao", "contem_dados_sensiveis")},
         ),
         (
             "Características Físicas",
@@ -230,15 +232,16 @@ class ItemAdmin(admin.ModelAdmin):
                     "material",
                     "descricao",
                     "foto",
+                    "thumbnail",
                     "preview_foto",
                 )
             },
         ),
         (
             "Rastreamento e Pessoas",
-            {"fields": ("local", "local_guardado", "usuario_registro", "dono")},
+            {"fields": ("local", "local_guardado", "usuario_registro", "servidor_guarda", "dono")},
         ),
-        ("Prazos", {"fields": ("data_registro", "data_devolucao")}),
+        ("Prazos", {"fields": ("data_hora_encontrado", "criado_em", "data_registro", "data_devolucao")}),
     )
 
     @admin.display(description="Foto")
@@ -349,4 +352,32 @@ class ContatoAdmin(admin.ModelAdmin):
 
     def has_change_permission(self, request, obj=None):
         # Impede alterações acidentais nas mensagens recebidas
+        return False
+
+
+@admin.register(HistoricoMovimentacaoItem)
+class HistoricoMovimentacaoItemAdmin(admin.ModelAdmin):
+    list_display = ("item", "tipo_evento", "autor", "local_origem", "local_destino", "servidor_responsavel", "data_hora")
+    list_filter = ("tipo_evento", "data_hora")
+    search_fields = ("item__codigo", "item__nome", "observacao", "autor__nome")
+    readonly_fields = (
+        "item",
+        "tipo_evento",
+        "data_hora",
+        "autor",
+        "local_origem",
+        "local_destino",
+        "servidor_responsavel",
+        "status_anterior",
+        "status_novo",
+        "observacao",
+    )
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
         return False

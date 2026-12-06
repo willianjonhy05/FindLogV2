@@ -32,6 +32,9 @@ class Perfil(AbstractUser):
     sala = models.ForeignKey(Sala, on_delete=models.SET_NULL, blank=True, null=True, help_text="Obrigatório apenas para servidores")
     criado_em = models.DateTimeField(auto_now_add=True)
     ativo = models.BooleanField("Ativo", default=True)
+    senha_provisoria_expira_em = models.DateTimeField(
+        "Expiração da senha provisória", null=True, blank=True
+    )
 
     USERNAME_FIELD = "email"
     REQUIRED_FIELDS = ["username"]

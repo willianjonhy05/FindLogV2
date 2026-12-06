@@ -16,7 +16,16 @@ from ..forms.perfil import (
 )
 from ..forms.reivindicacao import ReivindicacaoUpdateForm
 from ..forms.sala import SalaForm
-from ..models import Categoria, Contato, Instituicao, Item, Perfil, Reivindicacao, Sala
+from ..models import (
+    Categoria,
+    Contato,
+    HistoricoMovimentacaoItem,
+    Instituicao,
+    Item,
+    Perfil,
+    Reivindicacao,
+    Sala,
+)
 from ..utils import (
     _obter_instituicao_por_token,
     apenas_digitos,
@@ -562,13 +571,24 @@ def lista_itens(request):
 def detalhes_item(request, uuid):
     item = get_object_or_404(
         Item.objects.select_related(
-            "categoria", "instituicao", "local", "local_guardado", "usuario_registro", "dono"
+            "categoria",
+            "instituicao",
+            "local",
+            "local_guardado",
+            "usuario_registro",
+            "servidor_guarda",
+            "dono",
         ),
         uuid=uuid,
     )
     reivindicacoes = item.reivindicacoes.select_related("autor").order_by("-data")
+    historicos = item.historicos_movimentacao.select_related(
+        "autor", "local_origem", "local_destino", "servidor_responsavel"
+    )
     return render(
-        request, "adm/detalhes_item.html", {"item": item, "reivindicacoes": reivindicacoes}
+        request,
+        "adm/detalhes_item.html",
+        {"item": item, "reivindicacoes": reivindicacoes, "historicos": historicos},
     )
 
 
@@ -577,9 +597,37 @@ def atualizar_item(request, uuid):
     item = get_object_or_404(Item, uuid=uuid)
 
     if request.method == "POST":
+        local_guardado_anterior = item.local_guardado
+        servidor_guarda_anterior = item.servidor_guarda
+        status_anterior = item.status
+
         form = ItemUpdateForm(request.POST, request.FILES, instance=item)
         if form.is_valid():
             item_salvo = form.save()
+            mudou_guarda = (
+                item_salvo.local_guardado != local_guardado_anterior
+                or item_salvo.servidor_guarda != servidor_guarda_anterior
+            )
+            mudou_status = item_salvo.status != status_anterior
+            tipo_evt = (
+                HistoricoMovimentacaoItem.TipoEvento.TRANSFERENCIA_GUARDA
+                if mudou_guarda
+                else (
+                    HistoricoMovimentacaoItem.TipoEvento.MUDANCA_STATUS
+                    if mudou_status
+                    else HistoricoMovimentacaoItem.TipoEvento.EDICAO
+                )
+            )
+            item_salvo.registrar_movimentacao(
+                tipo_evento=tipo_evt,
+                autor=request.user,
+                local_origem=local_guardado_anterior,
+                local_destino=item_salvo.local_guardado,
+                servidor_responsavel=item_salvo.servidor_guarda,
+                status_anterior=status_anterior,
+                status_novo=item_salvo.status,
+                observacao="Atualização administrativa do item.",
+            )
             messages.success(request, f"Item '{item_salvo}' atualizado com sucesso!")
             return redirect("detalhes_item", uuid=item.uuid)
         messages.error(request, "Não foi possível salvar as alterações. Verifique os campos.")
@@ -734,6 +782,9 @@ def trocar_minha_senha(request):
         form = TrocarMinhaSenhaForm(user=request.user, data=request.POST)
         if form.is_valid():
             user = form.save()
+            if getattr(user, "senha_provisoria_expira_em", None) is not None:
+                user.senha_provisoria_expira_em = None
+                user.save(update_fields=["senha_provisoria_expira_em"])
             update_session_auth_hash(request, user)
             messages.success(request, "Sua senha foi alterada com sucesso!")
             return redirect("meu_perfil")

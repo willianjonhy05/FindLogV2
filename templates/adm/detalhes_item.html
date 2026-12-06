@@ -239,6 +239,39 @@
                     </table>
                 </div>
             </div>
+            <!-- TABELA DE CADEIA DE CUSTÓDIA -->
+            <div class="card table-card p-4 mt-4">
+                <div class="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom">
+                    <h5 class="card-section-title mb-0"><i class="bi bi-shield-check me-2"></i>Cadeia de Custódia (Histórico Imutável)</h5>
+                    <span class="badge bg-light text-secondary border">{{ historicos|length }} evento(s)</span>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-custom align-middle mb-0">
+                        <thead>
+                            <tr>
+                                <th>Data/Hora</th>
+                                <th>Evento</th>
+                                <th>Autor</th>
+                                <th>Observação</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for h in historicos %}
+                            <tr>
+                                <td class="small text-secondary">{{ h.data_hora|date:"d/m/Y H:i" }}</td>
+                                <td><span class="badge bg-light text-dark border">{{ h.get_tipo_evento_display }}</span></td>
+                                <td class="small">{{ h.autor.nome|default:h.autor.username|default:"Sistema" }}</td>
+                                <td class="small text-secondary">{{ h.observacao }}</td>
+                            </tr>
+                            {% empty %}
+                            <tr>
+                                <td colspan="4" class="text-center py-3 text-muted small">Nenhum evento registrado na cadeia de custódia.</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
         </div>
 
         <!-- PAINEL LATERAL: FOTO E GESTÃO -->

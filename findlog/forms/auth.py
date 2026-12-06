@@ -1,5 +1,6 @@
 from django import forms
 from django.contrib.auth import authenticate
+from django.utils import timezone
 
 import re
 
@@ -35,6 +36,11 @@ class LoginForm(forms.Form):
                 raise forms.ValidationError("E-mail ou senha incorretos.")
             if not self.user.is_active or not self.user.ativo:
                 raise forms.ValidationError("Esta conta de acesso está desativada.")
+            expira_em = getattr(self.user, "senha_provisoria_expira_em", None)
+            if expira_em and timezone.now() > expira_em:
+                raise forms.ValidationError(
+                    "Sua senha provisória expirou. Solicite uma nova recuperação de senha."
+                )
 
         return cleaned_data
 

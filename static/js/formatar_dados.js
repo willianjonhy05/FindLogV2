@@ -57,7 +57,7 @@ document.addEventListener("DOMContentLoaded", function () {
     return `(${digitos.slice(0, 2)}) ${digitos.slice(2, 7)}-${digitos.slice(7, 11)}`;
   }
 
-  // Helper: aplica a função tanto em texto estático (td/span) quanto em <input> (inicial + digitação)
+  // Helper: aplica formatação tanto em texto estático quanto em campos de entrada
   function vincularFormatacao(seletor, fnFormatadora) {
     document.querySelectorAll(seletor).forEach(function (el) {
       if (el.tagName === "INPUT" || el.tagName === "TEXTAREA") {
@@ -73,9 +73,9 @@ document.addEventListener("DOMContentLoaded", function () {
     });
   }
 
-  // 1. Aplica por classes (.cnpj-format, .telefone-format, .cpf-format) em textos e inputs
-  vincularFormatacao(".cnpj-format", formatarCNPJ);
-  vincularFormatacao(".cpf-format", formatarCPF);
+  // 1. Máscaras e formatações unificadas (classes e IDs/inputs)
+  vincularFormatacao('.cnpj-format, #cnpj, #id_cnpj, input[name="cnpj"]', formatarCNPJ);
+  vincularFormatacao('.cpf-format, #cpf, #id_cpf, input[name="cpf"]', formatarCPF);
   vincularFormatacao('.telefone-format, #telefone, #id_telefone, input[name="telefone"]', formatarTelefone);
 
   // 2. Formatação de datas estáticas (YYYY-MM-DD -> DD/MM/YYYY)
@@ -83,5 +83,23 @@ document.addEventListener("DOMContentLoaded", function () {
     if (el.textContent.trim()) {
       el.textContent = formataData(el.textContent.trim());
     }
+  });
+
+  // 3. Feedback visual de validação básica de e-mail em formulários
+  document.querySelectorAll('#email, input[type="email"][name="email"]').forEach(function (emailInput) {
+    emailInput.addEventListener("blur", function () {
+      const emailValue = emailInput.value.trim();
+      const regexEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+      if (emailValue !== "" && !regexEmail.test(emailValue)) {
+        emailInput.classList.add("is-invalid");
+      } else {
+        emailInput.classList.remove("is-invalid");
+      }
+    });
+
+    emailInput.addEventListener("input", function () {
+      emailInput.classList.remove("is-invalid");
+    });
   });
 });

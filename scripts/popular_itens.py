@@ -10,6 +10,7 @@ os.environ.setdefault("DJANGO_SETTINGS_MODULE", "setup.settings")  # Ajuste "set
 django.setup()
 
 from findlog.models import Instituicao, Categoria, Sala, Perfil, Item
+from scripts import garantir_ambiente_desenvolvimento
 
 
 ITENS_DADOS = [
@@ -42,6 +43,7 @@ ITENS_DADOS = [
 
 
 def executar():
+    garantir_ambiente_desenvolvimento()
     instituicoes = list(Instituicao.objects.filter(ativo=True).order_by("nome"))
     if not instituicoes:
         print("[!] Nenhuma instituição ativa encontrada. Execute 'popular_instituicoes.py' primeiro.")

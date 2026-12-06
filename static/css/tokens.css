@@ -1,0 +1,161 @@
+/* ==========================================================================
+   FINDLOG DESIGN SYSTEM — TOKENS & COMPONENTES COMPARTILHADOS
+   ========================================================================== */
+:root {
+  /* Cores da Identidade Visual */
+  --azul-escuro: #1A2B45;
+  --azul-medio: #243B5E;
+  --laranja-destaque: #FF6200;
+  --laranja-hover: #E05500;
+  --laranja-foco: #FF8C00;
+
+  /* Superfícies & Fundos */
+  --bege-principal: #F7F3EB;
+  --bege-areia: #EAE2D3;
+  --bege-secao: #EFE9DC;
+  --bege-card: #FCFBF7;
+  --cor-superficie: #FFFFFF;
+  --cor-superficie-alt: #F4F6F9;
+
+  /* Tipografia & Textos */
+  --texto-escuro: #111827;
+  --texto-apoio: #4B5563;
+  --texto-suave: #64748B;
+  --texto-claro: #F3F4F6;
+
+  /* Bordas */
+  --borda-suave: rgba(26, 43, 69, 0.08);
+  --cor-borda: #E5E7EB;
+  --cor-borda-forte: #CBD5E1;
+
+  /* Estados de Feedback */
+  --cor-sucesso: #15803D;
+  --cor-sucesso-bg: #DCFCE7;
+  --cor-aviso: #B45309;
+  --cor-aviso-bg: #FEF3C7;
+  --cor-erro: #B91C1C;
+  --cor-erro-bg: #FEE2E2;
+  --cor-info: #1D4ED8;
+  --cor-info-bg: #DBEAFE;
+
+  /* Famílias & Escala Tipográfica */
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --font-display: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --text-xs: 0.75rem;
+  --text-sm: 0.875rem;
+  --text-base: 1rem;
+  --text-lg: 1.125rem;
+  --text-xl: 1.25rem;
+  --text-2xl: 1.5rem;
+
+  /* Espaçamentos */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.25rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+
+  /* Raios de Borda */
+  --radius-sm: 8px;
+  --radius-md: 10px;
+  --radius-lg: 16px;
+  --radius-pill: 9999px;
+  --border-radius-base: 12px;
+  --border-radius-lg: 16px;
+
+  /* Sombras & Elevação */
+  --box-shadow-subtle: 0 2px 10px rgba(26, 43, 69, 0.05);
+  --box-shadow-hover: 0 6px 18px rgba(26, 43, 69, 0.08);
+  --shadow-sm: 0 2px 6px rgba(26, 43, 69, 0.05);
+  --shadow-md: 0 6px 18px rgba(26, 43, 69, 0.08);
+  --shadow-lg: 0 12px 32px rgba(26, 43, 69, 0.14);
+
+  /* Layout & Transições */
+  --header-height: 64px;
+  --topbar-height: 70px;
+  --bottom-nav-height: 62px;
+  --sidebar-width: 260px;
+  --transition-speed: 0.22s;
+  --transition-base: all 0.22s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* ==========================================================================
+   COMPONENTE REUTILIZÁVEL: CAMPO DE SENHA COM ALTERNÂNCIA DE VISIBILIDADE
+   ========================================================================== */
+.password-container {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  overflow: hidden;
+  border-radius: var(--radius-md);
+}
+
+.password-icon {
+  position: absolute;
+  left: 14px;
+  z-index: 2;
+  color: var(--texto-suave);
+  pointer-events: none;
+}
+
+.password-container input,
+.password-container input.form-control,
+.password-container input.form-control-custom {
+  width: 100%;
+  padding-left: 42px !important;
+  padding-right: 45px !important;
+  border-radius: var(--radius-md) !important;
+  box-sizing: border-box;
+}
+
+.campo-senha {
+  position: relative;
+  width: 100%;
+}
+
+.campo-senha input,
+.campo-senha .form-control,
+.campo-senha .form-control-custom {
+  width: 100%;
+  padding-right: 2.9rem !important;
+}
+
+.toggle-senha {
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  background: transparent;
+  border: none;
+  border-radius: var(--radius-pill);
+  color: var(--laranja-foco);
+  cursor: pointer;
+  z-index: 5;
+  padding: 5px;
+  line-height: 1;
+}
+
+.toggle-senha i {
+  font-size: 19px;
+}
+
+.toggle-senha:hover {
+  color: var(--laranja-hover);
+}
+
+.toggle-senha:focus,
+.toggle-senha:active {
+  outline: none;
+  box-shadow: none;
+  background: transparent;
+}
+
+.password-container:focus-within .form-control-custom,
+.campo-senha:focus-within .form-control,
+.campo-senha:focus-within .form-control-custom {
+  border-color: var(--laranja-foco) !important;
+  box-shadow: 0 0 0 0.2rem rgba(255, 140, 0, 0.2) !important;
+}

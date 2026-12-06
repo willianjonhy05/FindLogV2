@@ -8,6 +8,7 @@ os.environ.setdefault("DJANGO_SETTINGS_MODULE", "setup.settings")  # Ajuste "set
 django.setup()
 
 from findlog.models import Instituicao, Sala
+from scripts import garantir_ambiente_desenvolvimento
 
 
 # Modelo padrão de ambientes que serão criados para cada instituição ativa
@@ -106,6 +107,7 @@ AMBIENTES_PADRAO = [
 
 
 def executar():
+    garantir_ambiente_desenvolvimento()
     instituicoes = Instituicao.objects.filter(ativo=True)
 
     if not instituicoes.exists():

@@ -1,13 +1,21 @@
 document.addEventListener('DOMContentLoaded', () => {
   const toastStack = document.getElementById('toastStack');
 
-  function escapeHtml(str) {
-    return String(str || '')
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&#39;');
+  function sanitizeIconClass(iconClass) {
+    return String(iconClass || 'bi-check-circle-fill').replace(/[^a-zA-Z0-9_-]/g, '');
+  }
+
+  function isSafeImageUrl(url) {
+    if (!url || typeof url !== 'string') return false;
+    const trimmed = url.trim();
+    return trimmed.startsWith('/') || trimmed.startsWith('http://') || trimmed.startsWith('https://');
+  }
+
+  function createIcon(iconClasses) {
+    const icon = document.createElement('i');
+    icon.className = iconClasses;
+    icon.setAttribute('aria-hidden', 'true');
+    return icon;
   }
 
   function showToast(message, iconClass = 'bi-check-circle-fill') {
@@ -15,7 +23,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const toast = document.createElement('div');
     toast.className = 'usr-toast';
-    toast.innerHTML = `<i class="bi ${escapeHtml(iconClass)}" aria-hidden="true"></i><span>${escapeHtml(message)}</span>`;
+    toast.appendChild(createIcon(`bi ${sanitizeIconClass(iconClass)}`));
+
+    const textSpan = document.createElement('span');
+    textSpan.textContent = String(message);
+    toast.appendChild(textSpan);
+
     toastStack.appendChild(toast);
 
     setTimeout(() => {
@@ -177,12 +190,23 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   /* ------------------------------------------------------------------
-     Renderização de card recebido via JSON
+     Renderização segura de card recebido via JSON (via DOM API)
      ------------------------------------------------------------------ */
+  function createFactChip(iconClass, text, titleText) {
+    const span = document.createElement('span');
+    span.className = 'usr-fact';
+    if (titleText) span.title = String(titleText);
+    span.appendChild(createIcon(`bi ${sanitizeIconClass(iconClass)}`));
+    const label = document.createElement('span');
+    label.textContent = String(text);
+    span.appendChild(label);
+    return span;
+  }
+
   function createPostElement(item) {
     const article = document.createElement('article');
     article.className = 'usr-post';
-    article.id = `item-${item.codigo}`;
+    article.id = `item-${item.codigo || ''}`;
     article.dataset.instituicao = item.instituicao_cnpj || '';
     article.dataset.status = item.status;
     article.dataset.categoria = item.categoria || 'Sem categoria';
@@ -197,74 +221,170 @@ document.addEventListener('DOMContentLoaded', () => {
     const categoriaNome = item.categoria || 'Sem categoria';
     const itemNome = item.nome || 'Item sem identificação';
 
-    const facts = [
-      `<span class="usr-fact" title="${escapeHtml(localNome)}"><i class="bi bi-geo-alt-fill"></i><span>${escapeHtml(localNome)}</span></span>`,
-      `<span class="usr-fact" title="Data de registro"><i class="bi bi-calendar3"></i><span>${escapeHtml(item.data_registro_fmt)}</span></span>`,
-      item.marca_ou_modelo ? `<span class="usr-fact" title="${escapeHtml(item.marca_ou_modelo)}"><i class="bi bi-upc-scan"></i><span>${escapeHtml(item.marca_ou_modelo)}</span></span>` : '',
-      item.cor ? `<span class="usr-fact" title="Cor do item"><i class="bi bi-palette"></i><span>${escapeHtml(item.cor)}</span></span>` : '',
-      item.material ? `<span class="usr-fact" title="Material do item"><i class="bi bi-layers"></i><span>${escapeHtml(item.material)}</span></span>` : '',
-      item.tamanho ? `<span class="usr-fact" title="Tamanho do item"><i class="bi bi-rulers"></i><span>${escapeHtml(item.tamanho)}</span></span>` : '',
-      item.local_guardado ? `<span class="usr-fact" title="Local onde está guardado"><i class="bi bi-box-seam"></i><span>Guardado em ${escapeHtml(item.local_guardado)}</span></span>` : ''
-    ].filter(Boolean).join('');
+    // Header
+    const header = document.createElement('header');
+    header.className = 'usr-post-head';
 
-    article.innerHTML = `
-      <header class="usr-post-head">
-        <div class="usr-post-avatar" aria-hidden="true">${escapeHtml(instNome.slice(0, 1) || 'I')}</div>
-        <div class="usr-post-author">
-          <span class="usr-post-inst">${escapeHtml(instNome)}</span>
-          <span class="usr-post-sub">
-            <i class="bi bi-clock" aria-hidden="true"></i>
-            <span>${escapeHtml(item.tempo_atras)}</span>
-            <span class="usr-post-sub-place">
-              <span aria-hidden="true">·</span>
-              <i class="bi bi-geo-alt" aria-hidden="true"></i>
-              <span>${escapeHtml(localNome)}</span>
-            </span>
-          </span>
-        </div>
-        <span class="usr-post-status ${statusMeta.cls}">
-          <i class="bi ${statusMeta.icon}"></i> ${escapeHtml(statusMeta.label)}
-        </span>
-      </header>
+    const avatar = document.createElement('div');
+    avatar.className = 'usr-post-avatar';
+    avatar.setAttribute('aria-hidden', 'true');
+    avatar.textContent = instNome.slice(0, 1) || 'I';
 
-      <div class="usr-post-content">
-        <div class="usr-post-kicker">
-          <span class="usr-post-cat"><i class="bi bi-tag-fill"></i><span>${escapeHtml(categoriaNome)}</span></span>
-          <span class="usr-post-code">#${escapeHtml(item.codigo)}</span>
-        </div>
-        <h2 class="usr-post-title">${escapeHtml(itemNome)}</h2>
-        ${item.descricao ? `<p class="usr-post-desc">${escapeHtml(item.descricao)}</p>` : ''}
-      </div>
+    const author = document.createElement('div');
+    author.className = 'usr-post-author';
 
-      <div class="usr-post-media">
-        <div class="usr-post-media-placeholder" aria-hidden="true">
-          <i class="bi bi-image"></i>
-          <span>Sem foto do item</span>
-        </div>
-        ${item.foto_url ? `<img src="${escapeHtml(item.foto_url)}" alt="Foto de ${escapeHtml(itemNome)}" loading="lazy" decoding="async" onerror="this.classList.add('usr-hidden');">` : ''}
-      </div>
+    const instSpan = document.createElement('span');
+    instSpan.className = 'usr-post-inst';
+    instSpan.textContent = instNome;
 
-      <div class="usr-post-facts">${facts}</div>
+    const subSpan = document.createElement('span');
+    subSpan.className = 'usr-post-sub';
+    subSpan.appendChild(createIcon('bi bi-clock'));
 
-      <footer class="usr-post-actions">
-        <button type="button" class="usr-action usr-action-primary" data-claim
-                data-bs-toggle="modal" data-bs-target="#claimModal"
-                data-nome="${escapeHtml(itemNome)}"
-                data-codigo="${escapeHtml(item.codigo)}"
-                data-local="${escapeHtml(localNome)}"
-                data-instituicao="${escapeHtml(instNome)}"
-                data-categoria="${escapeHtml(categoriaNome)}">
-          <i class="bi bi-person-raised-hand"></i>
-          <span>É meu, quero reivindicar</span>
-        </button>
+    const timeSpan = document.createElement('span');
+    timeSpan.textContent = item.tempo_atras || '';
+    subSpan.appendChild(timeSpan);
 
-        <button type="button" class="usr-action usr-action-icon" data-share
-                data-codigo="${escapeHtml(item.codigo)}"
-                aria-label="Compartilhar ${escapeHtml(itemNome)}">
-          <i class="bi bi-share"></i>
-        </button>
-      </footer>
-    `;
+    const placeWrapper = document.createElement('span');
+    placeWrapper.className = 'usr-post-sub-place';
+    const dotSpan = document.createElement('span');
+    dotSpan.setAttribute('aria-hidden', 'true');
+    dotSpan.textContent = ' · ';
+    placeWrapper.appendChild(dotSpan);
+    placeWrapper.appendChild(createIcon('bi bi-geo-alt'));
+    const placeSpan = document.createElement('span');
+    placeSpan.textContent = localNome;
+    placeWrapper.appendChild(placeSpan);
+    subSpan.appendChild(placeWrapper);
+
+    author.appendChild(instSpan);
+    author.appendChild(subSpan);
+
+    const statusBadge = document.createElement('span');
+    statusBadge.className = `usr-post-status ${statusMeta.cls}`;
+    statusBadge.appendChild(createIcon(`bi ${sanitizeIconClass(statusMeta.icon)}`));
+    statusBadge.appendChild(document.createTextNode(` ${statusMeta.label}`));
+
+    header.appendChild(avatar);
+    header.appendChild(author);
+    header.appendChild(statusBadge);
+
+    // Content
+    const contentDiv = document.createElement('div');
+    contentDiv.className = 'usr-post-content';
+
+    const kickerDiv = document.createElement('div');
+    kickerDiv.className = 'usr-post-kicker';
+
+    const catSpan = document.createElement('span');
+    catSpan.className = 'usr-post-cat';
+    catSpan.appendChild(createIcon('bi bi-tag-fill'));
+    const catNameSpan = document.createElement('span');
+    catNameSpan.textContent = categoriaNome;
+    catSpan.appendChild(catNameSpan);
+
+    const codeSpan = document.createElement('span');
+    codeSpan.className = 'usr-post-code';
+    codeSpan.textContent = `#${item.codigo || ''}`;
+
+    kickerDiv.appendChild(catSpan);
+    kickerDiv.appendChild(codeSpan);
+
+    const titleEl = document.createElement('h2');
+    titleEl.className = 'usr-post-title';
+    titleEl.textContent = itemNome;
+
+    contentDiv.appendChild(kickerDiv);
+    contentDiv.appendChild(titleEl);
+
+    if (item.descricao) {
+      const descEl = document.createElement('p');
+      descEl.className = 'usr-post-desc';
+      descEl.textContent = item.descricao;
+      contentDiv.appendChild(descEl);
+    }
+
+    // Media (prefere thumbnail leve no feed)
+    const mediaDiv = document.createElement('div');
+    mediaDiv.className = 'usr-post-media';
+
+    const placeholderDiv = document.createElement('div');
+    placeholderDiv.className = 'usr-post-media-placeholder';
+    placeholderDiv.setAttribute('aria-hidden', 'true');
+    placeholderDiv.appendChild(createIcon('bi bi-image'));
+    const placeholderText = document.createElement('span');
+    placeholderText.textContent = 'Sem foto do item';
+    placeholderDiv.appendChild(placeholderText);
+    mediaDiv.appendChild(placeholderDiv);
+
+    const imagemUrl = item.thumbnail_url || item.foto_url || '';
+    if (isSafeImageUrl(imagemUrl)) {
+      const img = document.createElement('img');
+      img.src = imagemUrl;
+      img.alt = `Foto de ${itemNome}`;
+      img.loading = 'lazy';
+      img.decoding = 'async';
+      img.addEventListener('error', () => img.classList.add('usr-hidden'));
+      mediaDiv.appendChild(img);
+    }
+
+    // Facts
+    const factsDiv = document.createElement('div');
+    factsDiv.className = 'usr-post-facts';
+    factsDiv.appendChild(createFactChip('bi-geo-alt-fill', localNome, localNome));
+    factsDiv.appendChild(createFactChip('bi-calendar3', item.data_registro_fmt || '', 'Data de registro'));
+    if (item.marca_ou_modelo) {
+      factsDiv.appendChild(createFactChip('bi-upc-scan', item.marca_ou_modelo, item.marca_ou_modelo));
+    }
+    if (item.cor) {
+      factsDiv.appendChild(createFactChip('bi-palette', item.cor, 'Cor do item'));
+    }
+    if (item.material) {
+      factsDiv.appendChild(createFactChip('bi-layers', item.material, 'Material do item'));
+    }
+    if (item.tamanho) {
+      factsDiv.appendChild(createFactChip('bi-rulers', item.tamanho, 'Tamanho do item'));
+    }
+    if (item.local_guardado) {
+      factsDiv.appendChild(createFactChip('bi-box-seam', `Guardado em ${item.local_guardado}`, 'Local onde está guardado'));
+    }
+
+    // Footer actions
+    const footer = document.createElement('footer');
+    footer.className = 'usr-post-actions';
+
+    const claimBtn = document.createElement('button');
+    claimBtn.type = 'button';
+    claimBtn.className = 'usr-action usr-action-primary';
+    claimBtn.dataset.claim = '';
+    claimBtn.dataset.bsToggle = 'modal';
+    claimBtn.dataset.bsTarget = '#claimModal';
+    claimBtn.dataset.nome = itemNome;
+    claimBtn.dataset.codigo = item.codigo || '';
+    claimBtn.dataset.local = localNome;
+    claimBtn.dataset.instituicao = instNome;
+    claimBtn.dataset.categoria = categoriaNome;
+    claimBtn.appendChild(createIcon('bi bi-person-raised-hand'));
+    const claimLabel = document.createElement('span');
+    claimLabel.textContent = 'É meu, quero reivindicar';
+    claimBtn.appendChild(claimLabel);
+
+    const shareBtn = document.createElement('button');
+    shareBtn.type = 'button';
+    shareBtn.className = 'usr-action usr-action-icon';
+    shareBtn.dataset.share = '';
+    shareBtn.dataset.codigo = item.codigo || '';
+    shareBtn.setAttribute('aria-label', `Compartilhar ${itemNome}`);
+    shareBtn.appendChild(createIcon('bi bi-share'));
+
+    footer.appendChild(claimBtn);
+    footer.appendChild(shareBtn);
+
+    article.appendChild(header);
+    article.appendChild(contentDiv);
+    article.appendChild(mediaDiv);
+    article.appendChild(factsDiv);
+    article.appendChild(footer);
 
     return article;
   }
@@ -332,7 +452,10 @@ document.addEventListener('DOMContentLoaded', () => {
     const hasFilter = Boolean(term) || Boolean(activeCategory);
 
     if (countBadge) {
-      countBadge.innerHTML = `<i class="bi bi-collection"></i> ${totalItens} ${totalItens === 1 ? 'item' : 'itens'}`;
+      countBadge.replaceChildren(
+        createIcon('bi bi-collection'),
+        document.createTextNode(` ${totalItens} ${totalItens === 1 ? 'item' : 'itens'}`)
+      );
     }
     if (menuFeedCount && !hasFilter) {
       menuFeedCount.textContent = String(totalItens);
@@ -440,12 +563,26 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function renderCategories() {
     if (categoryList) {
-      categoryList.innerHTML = '';
+      categoryList.replaceChildren();
       serverCategories.forEach(({ nome, total }) => {
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'usr-cat-item' + (activeCategory === nome ? ' active' : '');
-        btn.innerHTML = `<span class="usr-cat-dot"></span><span class="usr-cat-name">${escapeHtml(nome)}</span><span class="usr-cat-count">${total}</span>`;
+
+        const dot = document.createElement('span');
+        dot.className = 'usr-cat-dot';
+
+        const nameSpan = document.createElement('span');
+        nameSpan.className = 'usr-cat-name';
+        nameSpan.textContent = nome;
+
+        const countSpan = document.createElement('span');
+        countSpan.className = 'usr-cat-count';
+        countSpan.textContent = String(total);
+
+        btn.appendChild(dot);
+        btn.appendChild(nameSpan);
+        btn.appendChild(countSpan);
         btn.addEventListener('click', () => {
           activeCategory = activeCategory === nome ? '' : nome;
           renderCategories();
@@ -456,7 +593,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     if (mobileCategoryChips) {
-      mobileCategoryChips.innerHTML = '';
+      mobileCategoryChips.replaceChildren();
       const allBtn = document.createElement('button');
       allBtn.type = 'button';
       allBtn.className = 'usr-chip' + (activeCategory === '' ? ' active' : '');

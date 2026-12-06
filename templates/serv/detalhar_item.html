@@ -171,9 +171,16 @@
                             <div class="col-12"><hr class="my-1 opacity-25"></div>
 
                             <div class="col-12 col-sm-6">
-                                <span class="text-uppercase text-muted fw-bold d-block mb-1" style="font-size: 0.75rem; letter-spacing: 0.5px;">Registrado em</span>
+                                <span class="text-uppercase text-muted fw-bold d-block mb-1" style="font-size: 0.75rem; letter-spacing: 0.5px;">Encontrado em</span>
                                 <p class="text-dark mb-0">
-                                    <i class="bi bi-calendar3 text-muted me-1"></i>{{ item.data_registro|date:"d/m/Y \à\s H:i" }}
+                                    <i class="bi bi-clock text-muted me-1"></i>{{ item.data_hora_encontrado|default:item.data_registro|date:"d/m/Y \à\s H:i" }}
+                                </p>
+                            </div>
+
+                            <div class="col-12 col-sm-6">
+                                <span class="text-uppercase text-muted fw-bold d-block mb-1" style="font-size: 0.75rem; letter-spacing: 0.5px;">Registrado no Sistema em</span>
+                                <p class="text-dark mb-0">
+                                    <i class="bi bi-calendar3 text-muted me-1"></i>{{ item.criado_em|default:item.data_registro|date:"d/m/Y \à\s H:i" }}
                                 </p>
                             </div>
 
@@ -187,6 +194,26 @@
                                     {% endif %}
                                 </p>
                             </div>
+
+                            <div class="col-12 col-sm-6">
+                                <span class="text-uppercase text-muted fw-bold d-block mb-1" style="font-size: 0.75rem; letter-spacing: 0.5px;">Guarda Atual</span>
+                                <p class="text-dark mb-0">
+                                    {% if item.servidor_guarda %}
+                                        <i class="bi bi-shield-check text-primary me-1"></i>{{ item.servidor_guarda.nome|default:item.servidor_guarda.username }}
+                                    {% else %}
+                                        <span class="text-muted small">Não atribuído</span>
+                                    {% endif %}
+                                </p>
+                            </div>
+
+                            {% if item.contem_dados_sensiveis %}
+                                <div class="col-12">
+                                    <div class="alert alert-warning py-2 px-3 small mb-0">
+                                        <i class="bi bi-shield-lock-fill me-1"></i>
+                                        <strong>LGPD:</strong> Item marcado como contendo dados pessoais sensíveis (foto e detalhes protegidos na vitrine pública).
+                                    </div>
+                                </div>
+                            {% endif %}
 
                             {% if item.dono %}
                                 <div class="col-12">
@@ -446,6 +473,54 @@
                 </nav>
             </div>
         {% endif %}
+    </div>
+
+    <!-- ====================================================================
+         6. CADEIA DE CUSTÓDIA / HISTÓRICO IMUTÁVEL DE MOVIMENTAÇÃO
+         ==================================================================== -->
+    <div class="sala-feed-card p-4 mt-4">
+        <div class="border-bottom pb-3 mb-3">
+            <h2 class="h5 fw-bold text-dark mb-1">
+                <i class="bi bi-shield-check me-2 text-primary"></i>Cadeia de Custódia (Histórico Imutável)
+            </h2>
+            <span class="text-secondary-custom small">Registro auditável de todas as movimentações, transferências de guarda e entregas.</span>
+        </div>
+
+        <div class="table-responsive">
+            <table class="table table-sm align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th>Data / Hora</th>
+                        <th>Evento</th>
+                        <th>Autor</th>
+                        <th>Local / Guarda</th>
+                        <th>Observação</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for h in historicos %}
+                        <tr>
+                            <td class="small text-nowrap">{{ h.data_hora|date:"d/m/Y H:i" }}</td>
+                            <td><span class="badge bg-light text-dark border">{{ h.get_tipo_evento_display }}</span></td>
+                            <td class="small">{{ h.autor.nome|default:h.autor.username|default:"Sistema" }}</td>
+                            <td class="small">
+                                {% if h.local_destino %}{{ h.local_destino.nome }}{% else %}—{% endif %}
+                                {% if h.servidor_responsavel %}
+                                    <small class="d-block text-muted">{{ h.servidor_responsavel.nome|default:h.servidor_responsavel.username }}</small>
+                                {% endif %}
+                            </td>
+                            <td class="small text-secondary">{{ h.observacao }}</td>
+                        </tr>
+                    {% empty %}
+                        <tr>
+                            <td colspan="5" class="text-center py-4 text-muted small">
+                                Nenhuma movimentação registrada ainda no histórico deste item.
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
     </div>
 
 </div>

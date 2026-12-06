@@ -138,17 +138,29 @@
                             Evite expor senhas, números de documentos ou marcas exclusivas que servirão de prova na reivindicação.
                         </div>
                         {% for erro in form.descricao.errors %}<div class="invalid-feedback d-block">{{ erro }}</div>{% endfor %}
+
+                        <div class="form-check form-switch mt-3 p-3 rounded-3 bg-warning-subtle border border-warning-subtle">
+                            {{ form.contem_dados_sensiveis }}
+                            <label class="form-check-label fw-semibold text-dark ms-1" for="{{ form.contem_dados_sensiveis.id_for_label }}">
+                                <i class="bi bi-shield-lock-fill text-warning-emphasis me-1"></i>
+                                Contém dados pessoais sensíveis (LGPD: RG, CPF, cartão, crachá)
+                            </label>
+                            <div class="form-text small text-dark opacity-75">
+                                Quando marcado, a foto original e os detalhes específicos ficam ocultos na vitrine pública.
+                            </div>
+                        </div>
                     </div>
                 </div>
             </fieldset>
 
             <!-- ============================================================
-                 BLOCO 2: LOCALIZAÇÃO E GUARDA (OPCIONAIS)
+                 BLOCO 2: LOCALIZAÇÃO E GUARDA (PRÉ-PREENCHIDOS / RÁPIDOS)
                  ============================================================ -->
-            <fieldset class="border rounded-3 p-3 p-md-4 mb-4">
+            <fieldset class="border rounded-3 p-3 p-md-4 mb-3">
                 <legend class="float-none w-auto px-2 fs-6 fw-bold text-secondary d-flex align-items-center gap-2">
                     <i class="bi bi-geo-alt-fill text-primary"></i>
-                    <span>Localização e Guarda <small class="fw-normal text-muted">(Opcional)</small></span>
+                    <span>Localização, Guarda e Horário</span>
+                    <span class="badge bg-light text-secondary border fw-normal">Pré-preenchido</span>
                 </legend>
 
                 <div class="row g-3">
@@ -164,6 +176,18 @@
                         {% for erro in form.local_guardado.errors %}<div class="invalid-feedback d-block">{{ erro }}</div>{% endfor %}
                     </div>
 
+                    <div class="col-12 col-md-6">
+                        <label for="{{ form.data_hora_encontrado.id_for_label }}" class="form-label form-label-custom">Data e Hora em que foi Encontrado</label>
+                        {{ form.data_hora_encontrado }}
+                        {% for erro in form.data_hora_encontrado.errors %}<div class="invalid-feedback d-block">{{ erro }}</div>{% endfor %}
+                    </div>
+
+                    <div class="col-12 col-md-6">
+                        <label for="{{ form.servidor_guarda.id_for_label }}" class="form-label form-label-custom">Servidor Responsável pela Guarda Atual</label>
+                        {{ form.servidor_guarda }}
+                        {% for erro in form.servidor_guarda.errors %}<div class="invalid-feedback d-block">{{ erro }}</div>{% endfor %}
+                    </div>
+
                     <!-- Datalist compartilhado para Local Encontrado e Local Guardado -->
                     <datalist id="lista-salas-item">
                         {% for rotulo_sala in form.opcoes_datalist_salas %}
@@ -174,40 +198,53 @@
             </fieldset>
 
             <!-- ============================================================
-                 BLOCO 3: CARACTERÍSTICAS FÍSICAS (OPCIONAIS)
+                 BLOCO 3: CARACTERÍSTICAS FÍSICAS SECUNDÁRIAS (RECOLHIDO PARA CADASTRO < 30s)
                  ============================================================ -->
-            <fieldset class="border rounded-3 p-3 p-md-4 mb-4">
-                <legend class="float-none w-auto px-2 fs-6 fw-bold text-secondary d-flex align-items-center gap-2">
-                    <i class="bi bi-sliders text-primary"></i>
-                    <span>Características Físicas <small class="fw-normal text-muted">(Opcional)</small></span>
-                </legend>
+            <div class="mb-4">
+                <button class="btn btn-outline-secondary w-100 d-flex justify-content-between align-items-center py-2 px-3 rounded-3"
+                        type="button"
+                        data-bs-toggle="collapse"
+                        data-bs-target="#collapseCaracteristicasSecundarias"
+                        aria-expanded="{% if form.marca_ou_modelo.errors or form.cor.errors or form.tamanho.errors or form.material.errors %}true{% else %}false{% endif %}"
+                        aria-controls="collapseCaracteristicasSecundarias">
+                    <span class="fw-semibold small">
+                        <i class="bi bi-sliders text-primary me-2"></i>
+                        Características físicas adicionais (opcional — recolhido para agilizar o registro)
+                    </span>
+                    <i class="bi bi-chevron-down"></i>
+                </button>
 
-                <div class="row g-3">
-                    <div class="col-12 col-md-3">
-                        <label for="{{ form.marca_ou_modelo.id_for_label }}" class="form-label form-label-custom">Marca ou Modelo</label>
-                        {{ form.marca_ou_modelo }}
-                        {% for erro in form.marca_ou_modelo.errors %}<div class="invalid-feedback d-block">{{ erro }}</div>{% endfor %}
-                    </div>
+                <div class="collapse {% if form.marca_ou_modelo.errors or form.cor.errors or form.tamanho.errors or form.material.errors %}show{% endif %} mt-2"
+                     id="collapseCaracteristicasSecundarias">
+                    <fieldset class="border rounded-3 p-3 p-md-4 mb-0">
+                        <div class="row g-3">
+                            <div class="col-12 col-md-3">
+                                <label for="{{ form.marca_ou_modelo.id_for_label }}" class="form-label form-label-custom">Marca ou Modelo</label>
+                                {{ form.marca_ou_modelo }}
+                                {% for erro in form.marca_ou_modelo.errors %}<div class="invalid-feedback d-block">{{ erro }}</div>{% endfor %}
+                            </div>
 
-                    <div class="col-12 col-md-3">
-                        <label for="{{ form.cor.id_for_label }}" class="form-label form-label-custom">Cor Predominante</label>
-                        {{ form.cor }}
-                        {% for erro in form.cor.errors %}<div class="invalid-feedback d-block">{{ erro }}</div>{% endfor %}
-                    </div>
+                            <div class="col-12 col-md-3">
+                                <label for="{{ form.cor.id_for_label }}" class="form-label form-label-custom">Cor Predominante</label>
+                                {{ form.cor }}
+                                {% for erro in form.cor.errors %}<div class="invalid-feedback d-block">{{ erro }}</div>{% endfor %}
+                            </div>
 
-                    <div class="col-12 col-md-3">
-                        <label for="{{ form.tamanho.id_for_label }}" class="form-label form-label-custom">Tamanho / Dimensões</label>
-                        {{ form.tamanho }}
-                        {% for erro in form.tamanho.errors %}<div class="invalid-feedback d-block">{{ erro }}</div>{% endfor %}
-                    </div>
+                            <div class="col-12 col-md-3">
+                                <label for="{{ form.tamanho.id_for_label }}" class="form-label form-label-custom">Tamanho / Dimensões</label>
+                                {{ form.tamanho }}
+                                {% for erro in form.tamanho.errors %}<div class="invalid-feedback d-block">{{ erro }}</div>{% endfor %}
+                            </div>
 
-                    <div class="col-12 col-md-3">
-                        <label for="{{ form.material.id_for_label }}" class="form-label form-label-custom">Material</label>
-                        {{ form.material }}
-                        {% for erro in form.material.errors %}<div class="invalid-feedback d-block">{{ erro }}</div>{% endfor %}
-                    </div>
+                            <div class="col-12 col-md-3">
+                                <label for="{{ form.material.id_for_label }}" class="form-label form-label-custom">Material</label>
+                                {{ form.material }}
+                                {% for erro in form.material.errors %}<div class="invalid-feedback d-block">{{ erro }}</div>{% endfor %}
+                            </div>
+                        </div>
+                    </fieldset>
                 </div>
-            </fieldset>
+            </div>
 
             <div class="d-flex justify-content-end gap-2">
                 <a href="{% url 'servidor_listar_itens' %}" class="btn btn-secondary-custom">Cancelar</a>

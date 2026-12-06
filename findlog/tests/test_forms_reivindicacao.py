@@ -160,9 +160,10 @@ class ReivindicacaoFormsTestCase(TestCase):
     # Testes para o UsuarioAbrirReivindicacaoForm
     # ==========================================
     def test_usuario_abrir_reivindicacao_valido_sem_anexo(self):
-        """Testa o envio válido apenas com a descrição detalhada e remoção de espaços nas pontas."""
+        """Testa o envio válido com descrição detalhada e característica oculta antifraude."""
         form_data = {
             "pedido": "   Mochila preta da marca Dell com um chaveiro azul no zíper frontal.   ",
+            "caracteristica_oculta": "   Tem um caderno de cálculo azul no bolso interno.   ",
         }
         form = UsuarioAbrirReivindicacaoForm(data=form_data)
 
@@ -170,6 +171,10 @@ class ReivindicacaoFormsTestCase(TestCase):
         self.assertEqual(
             form.cleaned_data["pedido"],
             "Mochila preta da marca Dell com um chaveiro azul no zíper frontal.",
+        )
+        self.assertEqual(
+            form.cleaned_data["caracteristica_oculta"],
+            "Tem um caderno de cálculo azul no bolso interno.",
         )
 
     def test_usuario_abrir_reivindicacao_valido_com_anexo_dentro_do_limite(self):
@@ -180,7 +185,10 @@ class ReivindicacaoFormsTestCase(TestCase):
             content_type="application/pdf",
         )
         form = UsuarioAbrirReivindicacaoForm(
-            data={"pedido": "Apresento a nota fiscal de compra contendo o número de série do aparelho."},
+            data={
+                "pedido": "Apresento a nota fiscal de compra contendo o número de série do aparelho.",
+                "caracteristica_oculta": "Possui adesivo prateado com minhas iniciais na base.",
+            },
             files={"anexos": arquivo_valido},
         )
 
@@ -190,7 +198,10 @@ class ReivindicacaoFormsTestCase(TestCase):
     def test_usuario_abrir_reivindicacao_pedido_curto_falha(self):
         """Testa se o formulário rejeita descrições com menos de 15 caracteres úteis."""
         form = UsuarioAbrirReivindicacaoForm(
-            data={"pedido": "   É minha   "},  # Menos de 15 caracteres após .strip()
+            data={
+                "pedido": "   É minha   ",
+                "caracteristica_oculta": "Tem marca vermelha na parte de baixo.",
+            },  # Menos de 15 caracteres após .strip()
         )
 
         self.assertFalse(form.is_valid())
@@ -199,6 +210,17 @@ class ReivindicacaoFormsTestCase(TestCase):
             form.errors["pedido"][0],
             "Forneça uma descrição mais detalhada (mínimo de 15 caracteres) para ajudar na comprovação.",
         )
+
+    def test_usuario_abrir_reivindicacao_sem_caracteristica_oculta_falha(self):
+        """Testa se a validação antifraude exige a descrição de uma característica oculta."""
+        form = UsuarioAbrirReivindicacaoForm(
+            data={
+                "pedido": "Mochila preta da marca Dell que deixei perto do auditório principal.",
+                "caracteristica_oculta": "",
+            }
+        )
+        self.assertFalse(form.is_valid())
+        self.assertIn("caracteristica_oculta", form.errors)
 
     def test_usuario_abrir_reivindicacao_anexo_acima_de_5mb_falha(self):
         """Testa se o formulário bloqueia arquivos anexos maiores que 5 MB."""
@@ -209,7 +231,10 @@ class ReivindicacaoFormsTestCase(TestCase):
             content_type="image/jpeg",
         )
         form = UsuarioAbrirReivindicacaoForm(
-            data={"pedido": "Descrição suficientemente longa para validar apenas o tamanho do arquivo."},
+            data={
+                "pedido": "Descrição suficientemente longa para validar apenas o tamanho do arquivo.",
+                "caracteristica_oculta": "Adesivo azul colado na tampa traseira.",
+            },
             files={"anexos": arquivo_grande},
         )
 

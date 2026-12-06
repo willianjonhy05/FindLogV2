@@ -1,5 +1,6 @@
 from django import forms
-from ..models import Reivindicacao, Sala
+from django.db.models import Q
+from ..models import Perfil, Reivindicacao, Sala
 
 
 class ReivindicacaoUpdateForm(forms.ModelForm):
@@ -23,6 +24,20 @@ class ReivindicacaoUpdateForm(forms.ModelForm):
             "local_devolucao": forms.Select(attrs={"class": "form-select form-select-custom"}),
             "data_devolucao": forms.DateTimeInput(attrs={"class": "form-control form-control-custom", "type": "datetime-local"}),
         }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        instituicao = getattr(self.instance, "instituicao", None) if self.instance and self.instance.pk else None
+        if instituicao:
+            self.fields["local_devolucao"].queryset = Sala.objects.filter(
+                instituicao=instituicao,
+                ativa=True,
+            ).order_by("predio", "nome")
+            self.fields["responsavel_admin"].queryset = Perfil.objects.filter(
+                Q(is_superuser=True)
+                | Q(instituicao=instituicao, tipo=Perfil.TipoUsuario.SERVIDOR),
+                ativo=True,
+            ).distinct().order_by("nome")
 
 
 class ServidorAnaliseReivindicacaoForm(forms.ModelForm):
@@ -127,16 +142,37 @@ class ServidorAnaliseReivindicacaoForm(forms.ModelForm):
 
 
 class UsuarioAbrirReivindicacaoForm(forms.ModelForm):
+    caracteristica_oculta = forms.CharField(
+        label="Característica oculta do objeto (validação antifraude)",
+        required=True,
+        min_length=8,
+        widget=forms.Textarea(
+            attrs={
+                "rows": 2,
+                "class": "usr-opn-textarea",
+                "placeholder": (
+                    "Descreva um detalhe que NÃO aparece na foto "
+                    "(ex: adesivo interno, chave específica, conteúdo, senha/papel de parede, marca na base)..."
+                ),
+                "required": True,
+            }
+        ),
+        error_messages={
+            "required": "Informe uma característica oculta do objeto que não apareça na foto para validação antifraude.",
+            "min_length": "Descreva a característica oculta com mais detalhes (mínimo de 8 caracteres).",
+        },
+    )
+
     class Meta:
         model = Reivindicacao
         fields = ["pedido", "anexos"]
         widgets = {
             "pedido": forms.Textarea(
                 attrs={
-                    "rows": 5,
+                    "rows": 4,
                     "placeholder": (
-                        "Descreva detalhes que comprovem que o item é seu "
-                        "(características internas, marca, adesivos, conteúdo, local e data aproximada em que perdeu)..."
+                        "Descreva outros detalhes que comprovem que o item é seu "
+                        "(local e data aproximada em que perdeu, uso, marca/modelo)..."
                     ),
                     "required": True,
                 }
@@ -156,6 +192,14 @@ class UsuarioAbrirReivindicacaoForm(forms.ModelForm):
             )
         return pedido
 
+    def clean_caracteristica_oculta(self):
+        detalhe = (self.cleaned_data.get("caracteristica_oculta") or "").strip()
+        if len(detalhe) < 8:
+            raise forms.ValidationError(
+                "Descreva a característica oculta com mais detalhes (mínimo de 8 caracteres)."
+            )
+        return detalhe
+
     def clean_anexos(self):
         arquivo = self.cleaned_data.get("anexos")
         if arquivo:
@@ -164,4 +208,16 @@ class UsuarioAbrirReivindicacaoForm(forms.ModelForm):
                 raise forms.ValidationError(
                     f"O arquivo anexo não pode ultrapassar {limite_mb} MB."
                 )
-        return arquivo    
+        return arquivo
+
+    def save(self, commit=True):
+        reivindicacao = super().save(commit=False)
+        caracteristica = (self.cleaned_data.get("caracteristica_oculta") or "").strip()
+        pedido_base = (reivindicacao.pedido or "").strip()
+        if caracteristica:
+            tag = "[Característica oculta / antifraude]:"
+            if tag not in pedido_base:
+                reivindicacao.pedido = f"{pedido_base}\n\n{tag} {caracteristica}".strip()
+        if commit:
+            reivindicacao.save()
+        return reivindicacao

@@ -1,15 +1,26 @@
 document.addEventListener('DOMContentLoaded', () => {
-    // Alternância de visibilidade de senhas (autocadastro e páginas internas)
-    const toggles = document.querySelectorAll('.auth-password-toggle, .toggle-senha[data-target]');
+    // Alternância unificada de visibilidade de senhas (login, autocadastro e páginas internas)
+    const toggles = document.querySelectorAll('.auth-password-toggle, .toggle-senha');
 
-    toggles.forEach(toggle => {
+    toggles.forEach((toggle) => {
         toggle.addEventListener('click', () => {
             const targetId = toggle.getAttribute('data-target');
-            const input = document.getElementById(targetId);
-            const icon = toggle.querySelector('i');
+            let input = targetId ? document.getElementById(targetId) : null;
+
+            if (!input) {
+                const wrapper = toggle.closest('.password-container, .campo-senha, .auth-input-group');
+                if (wrapper) {
+                    input = wrapper.querySelector('input[type="password"], input[type="text"]');
+                }
+            }
+
+            if (!input && toggle.id === 'toggleSenha') {
+                input = document.getElementById('senha');
+            }
 
             if (!input) return;
 
+            const icon = toggle.querySelector('i');
             const mostrando = input.type === 'password';
 
             input.type = mostrando ? 'text' : 'password';

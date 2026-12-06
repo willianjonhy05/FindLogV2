@@ -9,6 +9,7 @@ os.environ.setdefault("DJANGO_SETTINGS_MODULE", "setup.settings")  # Ajuste "set
 django.setup()
 
 from findlog.models import Instituicao
+from scripts import garantir_ambiente_desenvolvimento
 
 
 INSTITUICOES_DADOS = [
@@ -96,6 +97,7 @@ INSTITUICOES_DADOS = [
 
 
 def executar():
+    garantir_ambiente_desenvolvimento()
     criadas = 0
     existentes = 0
 

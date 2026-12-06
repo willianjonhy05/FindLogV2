@@ -158,21 +158,28 @@
                     <span class="usr-post-code">#{{ item.codigo|default:item.uuid|stringformat:".8s" }}</span>
                   </div>
 
-                  <h2 class="usr-post-title">{{ item.nome|default:"Item sem identificação" }}</h2>
+                  <h2 class="usr-post-title">{{ item.titulo_publico }}</h2>
                 </div>
 
-                <!-- Foto do item (o placeholder fica atrás e cobre falhas de carregamento) -->
+                <!-- Foto do item (protegida quando contem_dados_sensiveis=True) -->
                 <div class="usr-post-media">
                   <div class="usr-post-media-placeholder" aria-hidden="true">
-                    <i class="bi bi-image"></i>
-                    <span>Sem foto do item</span>
+                    {% if item.contem_dados_sensiveis %}
+                      <i class="bi bi-shield-lock-fill"></i>
+                      <span>Documento / Cartão Protegido (LGPD)</span>
+                    {% else %}
+                      <i class="bi bi-image"></i>
+                      <span>Sem foto do item</span>
+                    {% endif %}
                   </div>
-                  {% if item.foto %}
-                    <img src="{{ item.foto.url }}"
-                         alt="Foto de {{ item.nome|default:'item encontrado' }}"
-                         loading="lazy"
-                         decoding="async"
-                         onerror="this.classList.add('usr-hidden');">
+                  {% if not item.contem_dados_sensiveis %}
+                    {% if item.thumbnail or item.foto %}
+                      <img src="{% if item.thumbnail %}{{ item.thumbnail.url }}{% else %}{{ item.foto.url }}{% endif %}"
+                           alt="Foto de {{ item.titulo_publico }}"
+                           loading="lazy"
+                           decoding="async"
+                           onerror="this.classList.add('usr-hidden');">
+                    {% endif %}
                   {% endif %}
                 </div>
 

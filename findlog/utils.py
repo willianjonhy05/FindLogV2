@@ -1,3 +1,4 @@
+import os
 import re
 import string
 import random
@@ -6,7 +7,10 @@ import unicodedata
 import base64
 from io import BytesIO
 import qrcode
+from PIL import Image, ImageFilter, ImageOps, UnidentifiedImageError
+from django.core.cache import cache
 from django.core.exceptions import ValidationError
+from django.core.files.base import ContentFile
 from django.utils.text import slugify
 from django.shortcuts import redirect
 from django.http import Http404
@@ -205,13 +209,17 @@ def redirecionar_por_perfil(request, usuario):
 
     """
     Encaminha o usuário para o painel correspondente ao seu perfil,
-    respeitando o parâmetro ?next= se existir.
+    respeitando o parâmetro ?next= apenas se pertencer ao mesmo host.
     """
-    next_url = request.GET.get("next")
-    if next_url:
+    next_url = request.GET.get("next") or request.POST.get("next")
+    if next_url and url_has_allowed_host_and_scheme(
+        url=next_url,
+        allowed_hosts={request.get_host()},
+        require_https=request.is_secure(),
+    ):
         return redirect(next_url)
 
-    # 1. Superusuário vai direto para o Django Admin nativo
+    # 1. Superusuário vai direto para o Dashboard Admin
     if usuario.is_superuser:
         return redirect("dashboard_admin")
 
@@ -319,26 +327,78 @@ def redirecionar_origem(request, fallback="servidor_listar_salas", **fallback_kw
 
 def _serializar_item_feed(item):
     """Serializa um Item para carregamento incremental (scroll infinito) no feed."""
+    dados_sensiveis = bool(getattr(item, "contem_dados_sensiveis", False))
+    foto_url = "" if dados_sensiveis else (item.foto.url if item.foto else "")
+    thumb_url = (
+        ""
+        if dados_sensiveis
+        else (
+            item.thumbnail.url
+            if getattr(item, "thumbnail", None)
+            else (item.foto.url if item.foto else "")
+        )
+    )
+    data_ref = getattr(item, "data_hora_encontrado", None) or item.data_registro
     return {
         "uuid": str(item.uuid),
         "codigo": item.codigo or str(item.uuid)[:8],
-        "nome": item.nome or "Item sem identificação",
-        "descricao": item.descricao or "",
+        "nome": item.titulo_publico if dados_sensiveis else (item.nome or "Item sem identificação"),
+        "descricao": item.descricao_publica if dados_sensiveis else (item.descricao or ""),
+        "contem_dados_sensiveis": dados_sensiveis,
         "status": item.status,
         "status_label": item.get_status_display(),
         "categoria": item.categoria.nome if item.categoria else "Sem categoria",
         "local": item.local.nome if item.local else "Local não informado",
+        "predio": item.local.predio if item.local else "",
         "local_guardado": item.local_guardado.nome if item.local_guardado else "",
-        "marca_ou_modelo": item.marca_ou_modelo or "",
-        "cor": item.cor or "",
-        "material": item.material or "",
-        "tamanho": item.tamanho or "",
-        "foto_url": item.foto.url if item.foto else "",
-        "data_registro_fmt": item.data_registro.strftime("%d/%m/%Y"),
-        "tempo_atras": f"{timesince(item.data_registro)} atrás",
-        "timestamp": int(item.data_registro.timestamp()),
+        "marca_ou_modelo": "" if dados_sensiveis else (item.marca_ou_modelo or ""),
+        "cor": "" if dados_sensiveis else (item.cor or ""),
+        "material": "" if dados_sensiveis else (item.material or ""),
+        "tamanho": "" if dados_sensiveis else (item.tamanho or ""),
+        "foto_url": foto_url,
+        "thumbnail_url": thumb_url,
+        "data_registro_fmt": data_ref.strftime("%d/%m/%Y"),
+        "tempo_atras": f"{timesince(data_ref)} atrás",
+        "timestamp": int(data_ref.timestamp()),
         "instituicao_nome": item.instituicao.nome,
         "instituicao_cnpj": item.instituicao.cnpj,
+    }
+
+
+def _serializar_item_vitrine_publica(item):
+    """
+    Serializa um Item para a vitrine pública somente leitura via QR Code.
+    Omite dados pessoais de quem encontrou/cadastrou/guarda o item e aplica
+    proteção LGPD quando `contem_dados_sensiveis=True`.
+    """
+    dados_sensiveis = bool(getattr(item, "contem_dados_sensiveis", False))
+    thumb_url = (
+        ""
+        if dados_sensiveis
+        else (
+            item.thumbnail.url
+            if getattr(item, "thumbnail", None)
+            else (item.foto.url if item.foto else "")
+        )
+    )
+    data_ref = getattr(item, "data_hora_encontrado", None) or item.data_registro
+    return {
+        "uuid": str(item.uuid),
+        "codigo": item.codigo or str(item.uuid)[:8],
+        "nome": item.titulo_publico,
+        "descricao": item.descricao_publica,
+        "contem_dados_sensiveis": dados_sensiveis,
+        "categoria": item.categoria.nome if item.categoria else "Sem categoria",
+        "local": item.local.nome if item.local else "Local não informado",
+        "predio": item.local.predio if item.local else "",
+        "marca_ou_modelo": "" if dados_sensiveis else (item.marca_ou_modelo or ""),
+        "cor": "" if dados_sensiveis else (item.cor or ""),
+        "material": "" if dados_sensiveis else (item.material or ""),
+        "tamanho": "" if dados_sensiveis else (item.tamanho or ""),
+        "thumbnail_url": thumb_url,
+        "data_encontrado_fmt": data_ref.strftime("%d/%m/%Y %H:%M"),
+        "tempo_atras": f"{timesince(data_ref)} atrás",
+        "instituicao_nome": item.instituicao.nome,
     }
 
 
@@ -365,11 +425,16 @@ def obter_instituicao_ativa(request, usuario=None):
 
 
 def filtrar_itens_feed(
-    queryset, termo_busca="", categoria_filtro="", codigos_salvos="", ordem="recent"
+    queryset,
+    termo_busca="",
+    categoria_filtro="",
+    codigos_salvos="",
+    ordem="recent",
+    predio_filtro="",
 ):
     """
-    Aplica filtros de pesquisa textual, categoria, códigos salvos e ordenação
-    ao queryset de itens do feed.
+    Aplica filtros de pesquisa textual, categoria, prédio, códigos salvos e ordenação
+    ao queryset de itens do feed/vitrine.
     """
     if termo_busca:
         queryset = queryset.filter(
@@ -377,10 +442,20 @@ def filtrar_itens_feed(
             | Q(codigo__icontains=termo_busca)
             | Q(categoria__nome__icontains=termo_busca)
             | Q(local__nome__icontains=termo_busca)
+            | Q(local__predio__icontains=termo_busca)
             | Q(marca_ou_modelo__icontains=termo_busca)
             | Q(cor__icontains=termo_busca)
             | Q(material__icontains=termo_busca)
             | Q(descricao__icontains=termo_busca)
+        )
+
+    if predio_filtro:
+        queryset = queryset.filter(
+            Q(local__predio__iexact=predio_filtro)
+            | Q(local__predio__iexact=f"Bloco {predio_filtro}")
+            | Q(local__predio__iexact=f"Prédio {predio_filtro}")
+            | Q(local__predio__iexact=f"Predio {predio_filtro}")
+            | Q(local__predio__iendswith=f" {predio_filtro}")
         )
 
     if categoria_filtro:
@@ -415,3 +490,165 @@ def extrair_mensagem_validacao(exc, fallback="Não foi possível concluir a oper
     Extrai a primeira mensagem de um ValidationError de forma segura.
     """
     return exc.messages[0] if getattr(exc, "messages", None) else fallback
+
+
+# ==============================================================================
+# SEGURANÇA: UPLOAD DE IMAGENS (PILLOW + EXIF STRIP + WEBP + THUMBNAIL)
+# ==============================================================================
+
+EXTENSOES_IMAGEM_PERMITIDAS = {".jpg", ".jpeg", ".png", ".webp"}
+FORMATOS_IMAGEM_PERMITIDOS = {"JPEG", "PNG", "WEBP"}
+TAMANHO_MAXIMO_IMAGEM_BYTES = 5 * 1024 * 1024  # 5 MB
+
+
+def validar_imagem_upload(arquivo):
+    """
+    Valida extensão, tamanho máximo e assinatura real da imagem com Pillow.
+    Lança ValidationError se o arquivo for inválido ou potencialmente malicioso.
+    """
+    if not arquivo:
+        return
+
+    nome_arquivo = getattr(arquivo, "name", "") or ""
+    extensao = os.path.splitext(nome_arquivo)[1].lower()
+    if extensao not in EXTENSOES_IMAGEM_PERMITIDAS:
+        raise ValidationError(
+            "Formato de arquivo não permitido. Envie uma imagem JPG, JPEG, PNG ou WEBP."
+        )
+
+    tamanho = getattr(arquivo, "size", None)
+    if tamanho is not None and tamanho > TAMANHO_MAXIMO_IMAGEM_BYTES:
+        raise ValidationError("A imagem não pode ultrapassar 5 MB.")
+
+    try:
+        posicao_inicial = arquivo.tell() if hasattr(arquivo, "tell") else None
+    except Exception:
+        posicao_inicial = None
+
+    try:
+        if hasattr(arquivo, "seek"):
+            arquivo.seek(0)
+        with Image.open(arquivo) as img:
+            img.verify()
+        if hasattr(arquivo, "seek"):
+            arquivo.seek(0)
+        with Image.open(arquivo) as img:
+            img.load()
+            formato = (img.format or "").upper()
+            largura, altura = img.size
+    except (UnidentifiedImageError, OSError, ValueError) as exc:
+        raise ValidationError(
+            "O arquivo enviado não é uma imagem válida ou está corrompido."
+        ) from exc
+    finally:
+        if hasattr(arquivo, "seek"):
+            try:
+                arquivo.seek(posicao_inicial if posicao_inicial is not None else 0)
+            except Exception:
+                pass
+
+    if formato not in FORMATOS_IMAGEM_PERMITIDOS:
+        raise ValidationError(
+            "Tipo real de imagem não suportado. Utilize apenas arquivos JPG, PNG ou WEBP."
+        )
+
+    if largura <= 0 or altura <= 0:
+        raise ValidationError("A imagem possui dimensões inválidas.")
+
+
+def _remover_exif_imagem(img: Image.Image) -> Image.Image:
+    """
+    Corrige a orientação via EXIF antes de descartar todos os metadados
+    (GPS, câmera, ICC/EXIF) criando uma cópia limpa apenas dos pixels.
+    """
+    img_corrigida = ImageOps.exif_transpose(img)
+    tem_alpha = img_corrigida.mode in ("RGBA", "LA") or (
+        img_corrigida.mode == "P" and "transparency" in img_corrigida.info
+    )
+    modo_destino = "RGBA" if tem_alpha else "RGB"
+    img_convertida = img_corrigida.convert(modo_destino)
+
+    img_limpa = Image.new(modo_destino, img_convertida.size)
+    img_limpa.putdata(list(img_convertida.getdata()))
+    return img_limpa
+
+
+def processar_imagem_item_webp(
+    arquivo,
+    nome_base="item",
+    max_size=(1280, 1280),
+    thumb_size=(400, 400),
+    ofuscar_thumbnail=False,
+):
+    """
+    Remove metadados EXIF, redimensiona e gera:
+      - imagem principal otimizada em .webp
+      - thumbnail leve em .webp para exibição no feed (com blur pesado quando LGPD ativo)
+    Retorna a tupla (ContentFile_principal, ContentFile_thumbnail).
+    """
+    if hasattr(arquivo, "seek"):
+        arquivo.seek(0)
+
+    with Image.open(arquivo) as img_original:
+        img_limpa = _remover_exif_imagem(img_original)
+
+    stem = os.path.splitext(os.path.basename(str(nome_base or "item")))[0] or "item"
+
+    # Imagem principal otimizada
+    img_principal = img_limpa.copy()
+    img_principal.thumbnail(max_size, Image.Resampling.LANCZOS)
+    buffer_principal = BytesIO()
+    img_principal.save(buffer_principal, format="WEBP", quality=82, method=4)
+    conteudo_principal = ContentFile(buffer_principal.getvalue(), name=f"{stem}.webp")
+
+    # Thumbnail leve para o feed mobile (aplica blur pesado em itens com dados sensíveis)
+    img_thumb = img_limpa.copy()
+    img_thumb.thumbnail(thumb_size, Image.Resampling.LANCZOS)
+    if ofuscar_thumbnail:
+        img_thumb = img_thumb.filter(ImageFilter.GaussianBlur(radius=30))
+    buffer_thumb = BytesIO()
+    img_thumb.save(buffer_thumb, format="WEBP", quality=75, method=4)
+    conteudo_thumb = ContentFile(buffer_thumb.getvalue(), name=f"{stem}_thumb.webp")
+
+    return conteudo_principal, conteudo_thumb
+
+
+# ==============================================================================
+# SEGURANÇA: RATE LIMITING EM CACHE PARA AUTENTICAÇÃO
+# ==============================================================================
+
+
+def _montar_chave_rate_limit(prefixo: str, identificador: str) -> str:
+    return f"ratelimit:{prefixo}:{identificador}"
+
+
+def verificar_rate_limit(prefixo: str, identificador: str, limite: int) -> bool:
+    """Retorna True se o limite de tentativas foi atingido/excedido."""
+    if not identificador:
+        return False
+    chave = _montar_chave_rate_limit(prefixo, identificador)
+    tentativas = cache.get(chave, 0)
+    return int(tentativas) >= int(limite)
+
+
+def registrar_tentativa_rate_limit(
+    prefixo: str, identificador: str, janela_segundos: int
+) -> int:
+    """Incrementa o contador de tentativas dentro da janela informada."""
+    if not identificador:
+        return 0
+    chave = _montar_chave_rate_limit(prefixo, identificador)
+    if cache.add(chave, 1, timeout=janela_segundos):
+        return 1
+    try:
+        return cache.incr(chave)
+    except ValueError:
+        cache.set(chave, 1, timeout=janela_segundos)
+        return 1
+
+
+def limpar_rate_limit(prefixo: str, identificador: str) -> None:
+    """Limpa o contador após autenticação bem-sucedida."""
+    if not identificador:
+        return
+    cache.delete(_montar_chave_rate_limit(prefixo, identificador))

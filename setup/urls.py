@@ -19,7 +19,14 @@ from django.contrib import admin
 from django.urls import path, include, re_path
 from django.conf.urls.static import static
 from django.conf import settings
-from .views import index, login_view, logout_view, selecionar_instituicao, esqueci_senha_view
+from .views import (
+    esqueci_senha_view,
+    index,
+    login_view,
+    logout_view,
+    selecionar_instituicao,
+    vitrine_publica_view,
+)
 from findlog.views.adm_views import novo_usuario_instituicao, novo_servidor_instituicao
 from django.views.static import serve
 
@@ -42,8 +49,7 @@ urlpatterns = [
         name="novo_servidor_instituicao",
     ),
     path("esqueci-senha/", esqueci_senha_view, name="recuperar_senha"),
-
-    path('api/v1/', include('findlog.api.routes.auth_urls')),
+    path("vitrine/<slug:slug_instituicao>/", vitrine_publica_view, name="vitrine_publica"),
     path("", index, name="home"),
 ]
 

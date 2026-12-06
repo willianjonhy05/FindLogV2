@@ -212,23 +212,32 @@ class UsuarioViewsIntegrationTestCase(TestCase):
     # 2. DETALHAR ITEM E ISOLAMENTO MULTI-TENANT
     # ==========================================
     def test_detalhar_item_e_flags_reivindicacao(self):
-        # Item sem reivindicação do usuário -> pode_reivindicar = True
+        # Item sem reivindicação do usuário -> redireciona para abertura de reivindicação
         resp_livre = self.client.get(
             reverse("usuario_detalhar_item", args=[self.item_disponivel.uuid])
         )
-        self.assertEqual(resp_livre.status_code, 200)
-        self.assertTrue(resp_livre.context["pode_reivindicar"])
-        self.assertIsNone(resp_livre.context["reivindicacao_existente"])
+        self.assertRedirects(
+            resp_livre,
+            reverse("usuario_abrir_reivindicacao", args=[self.item_disponivel.uuid]),
+        )
 
-        # Item já reivindicado pelo usuário -> pode_reivindicar = False
+        # Item já reivindicado pelo usuário -> redireciona para os detalhes da reivindicação
         resp_reiv = self.client.get(
             reverse("usuario_detalhar_item", args=[self.item_reivindicado.uuid])
         )
-        self.assertEqual(resp_reiv.status_code, 200)
-        self.assertFalse(resp_reiv.context["pode_reivindicar"])
-        self.assertEqual(
-            resp_reiv.context["reivindicacao_existente"], self.reiv_pendente
+        self.assertRedirects(
+            resp_reiv,
+            reverse(
+                "usuario_detalhar_reivindicacao",
+                args=[self.reiv_pendente.protocolo],
+            ),
         )
+
+        # Item devolvido sem reivindicação do usuário -> redireciona para o feed
+        resp_devolvido = self.client.get(
+            reverse("usuario_detalhar_item", args=[self.item_devolvido.uuid])
+        )
+        self.assertRedirects(resp_devolvido, reverse("usuario_feed"))
 
     def test_detalhar_item_outra_instituicao_retorna_404(self):
         resp = self.client.get(
@@ -254,6 +263,7 @@ class UsuarioViewsIntegrationTestCase(TestCase):
             url,
             data={
                 "pedido": "Carregador Dell 65W com cabo enrolado em velcro azul.",
+                "caracteristica_oculta": "Possui etiqueta com minhas iniciais abaixo do conector.",
             },
         )
         nova_reiv = Reivindicacao.objects.get(

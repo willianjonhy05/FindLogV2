@@ -10,6 +10,7 @@ os.environ.setdefault("DJANGO_SETTINGS_MODULE", "setup.settings")  # Ajuste "set
 django.setup()
 
 from findlog.models import Contato
+from scripts import garantir_ambiente_desenvolvimento
 
 
 CONTATOS_DADOS = [
@@ -217,6 +218,7 @@ CONTATOS_DADOS = [
 
 
 def executar():
+    garantir_ambiente_desenvolvimento()
     criados = 0
     existentes = 0
     agora = timezone.now()

@@ -15,7 +15,16 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const toast = document.createElement('div');
     toast.className = 'usr-toast';
-    toast.innerHTML = `<i class="bi ${escapeHtml(iconClass)}" aria-hidden="true"></i><span>${escapeHtml(message)}</span>`;
+
+    const icon = document.createElement('i');
+    icon.className = `bi ${String(iconClass).replace(/[^a-zA-Z0-9_-]/g, '')}`;
+    icon.setAttribute('aria-hidden', 'true');
+
+    const span = document.createElement('span');
+    span.textContent = String(message);
+
+    toast.appendChild(icon);
+    toast.appendChild(span);
     toastStack.appendChild(toast);
 
     setTimeout(() => {

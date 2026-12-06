@@ -179,8 +179,9 @@ def usuario_feed_por_categoria(request, slug):
 @usuario_required
 def detalhar_item(request, uuid):
     """
-    Exibe os detalhes de um item da instituição vinculada ao usuário
-    e verifica se ele já possui uma reivindicação ativa para este objeto.
+    Direciona o usuário para os detalhes da sua reivindicação existente ou
+    para a página de abertura de reivindicação do item (que exibe os detalhes
+    completos do objeto na instituição ativa).
     """
     instituicao = obter_instituicao_ativa(request)
     if not instituicao:
@@ -199,29 +200,36 @@ def detalhar_item(request, uuid):
         instituicao=instituicao,
     ).first()
 
-    context = {
-        "instituicao": instituicao,
-        "item": item,
-        "reivindicacao_existente": reivindicacao_existente,
-        "pode_reivindicar": (
-            item.status == Item.StatusItem.ENCONTRADO and not reivindicacao_existente
-        ),
-    }
+    if reivindicacao_existente:
+        return redirect(
+            "usuario_detalhar_reivindicacao",
+            protocolo=reivindicacao_existente.protocolo,
+        )
 
-    return render(request, "usuario/item.html", context)
+    if item.status == Item.StatusItem.ENCONTRADO:
+        return redirect("usuario_abrir_reivindicacao", uuid_item=item.uuid)
+
+    messages.warning(request, "Este item não está mais disponível para reivindicação.")
+    return redirect("usuario_feed")
 
 
 @usuario_required
 def reivindicar_item(request, codigo_item):
     """
-    Permite ao usuário reivindicar um item através do código do objeto.
+    Permite ao usuário reivindicar um item através do código do objeto
+    exclusivamente dentro da instituição ativa na sessão.
     """
+    instituicao = obter_instituicao_ativa(request)
+    if not instituicao:
+        messages.error(request, MSG_SEM_INSTITUICAO)
+        return redirect("login")
+
     if request.method == "POST":
         with transaction.atomic():
             item = get_object_or_404(
                 Item.objects.select_for_update(),
                 codigo=codigo_item,
-                instituicao__in=request.user.instituicao.filter(ativo=True),
+                instituicao=instituicao,
             )
 
             if item.status != Item.StatusItem.ENCONTRADO:
@@ -271,7 +279,7 @@ def reivindicar_item(request, codigo_item):
     item = get_object_or_404(
         Item,
         codigo=codigo_item,
-        instituicao__in=request.user.instituicao.filter(ativo=True),
+        instituicao=instituicao,
         status=Item.StatusItem.ENCONTRADO,
     )
 
@@ -378,6 +386,9 @@ def trocar_senha(request):
         form = PasswordChangeForm(user=request.user, data=request.POST)
         if form.is_valid():
             usuario = form.save()
+            if getattr(usuario, "senha_provisoria_expira_em", None) is not None:
+                usuario.senha_provisoria_expira_em = None
+                usuario.save(update_fields=["senha_provisoria_expira_em"])
             update_session_auth_hash(request, usuario)
             messages.success(request, "Sua senha foi alterada com sucesso!")
             return redirect("usuario_meu_perfil")
@@ -513,6 +524,13 @@ def abrir_reivindicacao(request, uuid_item):
         messages.warning(
             request,
             "Este item não está mais disponível para reivindicação.",
+        )
+        return redirect("usuario_feed")
+
+    if item.usuario_registro_id == request.user.pk or item.dono_id == request.user.pk:
+        messages.error(
+            request,
+            "Você não pode reivindicar um item que já está associado à sua conta.",
         )
         return redirect("usuario_feed")
 
