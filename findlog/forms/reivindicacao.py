@@ -1,6 +1,7 @@
 from django import forms
 from django.db.models import Q
 from ..models import Perfil, Reivindicacao, Sala
+from ..services.reivindicacao_service import montar_pedido_com_antifraude
 
 
 class ReivindicacaoUpdateForm(forms.ModelForm):
@@ -213,11 +214,9 @@ class UsuarioAbrirReivindicacaoForm(forms.ModelForm):
     def save(self, commit=True):
         reivindicacao = super().save(commit=False)
         caracteristica = (self.cleaned_data.get("caracteristica_oculta") or "").strip()
-        pedido_base = (reivindicacao.pedido or "").strip()
-        if caracteristica:
-            tag = "[Característica oculta / antifraude]:"
-            if tag not in pedido_base:
-                reivindicacao.pedido = f"{pedido_base}\n\n{tag} {caracteristica}".strip()
+        reivindicacao.pedido = montar_pedido_com_antifraude(
+            reivindicacao.pedido, caracteristica
+        )
         if commit:
             reivindicacao.save()
         return reivindicacao

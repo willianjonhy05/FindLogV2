@@ -2,7 +2,7 @@ from django import forms
 from django.core.files.uploadedfile import UploadedFile
 from django.utils import timezone
 from ..models import Item, Categoria, Sala, Perfil
-from ..utils import validar_imagem_upload
+from ..services.item_service import validar_imagem_upload
 
 
 class ItemUpdateForm(forms.ModelForm):
@@ -50,11 +50,6 @@ class ItemUpdateForm(forms.ModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["data_hora_encontrado"].required = False
-
-    def clean_data_hora_encontrado(self):
-        return self.cleaned_data.get("data_hora_encontrado") or (
-            self.instance.data_hora_encontrado if self.instance and self.instance.pk else timezone.now()
-        )
 
     def clean_data_hora_encontrado(self):
         return self.cleaned_data.get("data_hora_encontrado") or (

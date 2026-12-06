@@ -1,15 +1,6 @@
-from datetime import timedelta
-
 from django.core.management.base import BaseCommand
-from django.db import transaction
-from django.utils import timezone
 
-from findlog.models import (
-    HistoricoMovimentacaoItem,
-    Instituicao,
-    Item,
-    Reivindicacao,
-)
+from findlog.services import item_service
 
 
 class Command(BaseCommand):
@@ -34,57 +25,21 @@ class Command(BaseCommand):
     def handle(self, *args, **options):
         dias_override = options["dias"]
         dry_run = options["dry_run"]
-        agora = timezone.now()
-        total_arquivados = 0
 
-        status_reiv_ativas = [
-            Reivindicacao.StatusReivindicacao.PENDENTE,
-            Reivindicacao.StatusReivindicacao.EM_ANALISE,
-            Reivindicacao.StatusReivindicacao.APROVADA,
-        ]
+        processados = item_service.arquivar_itens_expirados(
+            dias_override=dias_override,
+            dry_run=dry_run,
+        )
 
-        for inst in Instituicao.objects.all().order_by("nome"):
-            prazo = dias_override if dias_override is not None else inst.prazo_arquivamento_dias
-            data_limite = agora - timedelta(days=prazo)
-
-            itens_expirados = (
-                Item.objects.filter(
-                    instituicao=inst,
-                    status=Item.StatusItem.ENCONTRADO,
-                    data_hora_encontrado__lt=data_limite,
+        if dry_run:
+            for entry in processados:
+                self.stdout.write(
+                    f"[DRY-RUN] Arquivaria {entry['item']} ({entry['instituicao'].nome}, prazo {entry['prazo']}d)"
                 )
-                .exclude(reivindicacoes__status__in=status_reiv_ativas)
-                .distinct()
-            )
-
-            for item in itens_expirados:
-                if dry_run:
-                    self.stdout.write(
-                        f"[DRY-RUN] Arquivaria {item} ({inst.nome}, prazo {prazo}d)"
-                    )
-                    total_arquivados += 1
-                    continue
-
-                with transaction.atomic():
-                    status_anterior = item.status
-                    item.status = Item.StatusItem.ARQUIVADO
-                    item.save(update_fields=["status"])
-                    item.registrar_movimentacao(
-                        tipo_evento=HistoricoMovimentacaoItem.TipoEvento.ARQUIVAMENTO,
-                        autor=None,
-                        local_destino=item.local_guardado,
-                        servidor_responsavel=item.servidor_guarda,
-                        status_anterior=status_anterior,
-                        status_novo=Item.StatusItem.ARQUIVADO,
-                        observacao=(
-                            f"Item arquivado automaticamente após {prazo} dias sem reivindicação."
-                        ),
-                    )
-                total_arquivados += 1
 
         prefixo = "[DRY-RUN] " if dry_run else ""
         self.stdout.write(
             self.style.SUCCESS(
-                f"{prefixo}Arquivamento concluído: {total_arquivados} item(ns) processado(s)."
+                f"{prefixo}Arquivamento concluído: {len(processados)} item(ns) processado(s)."
             )
         )

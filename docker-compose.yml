@@ -1,0 +1,75 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: findlog_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-findlog}
+      POSTGRES_USER: ${POSTGRES_USER:-findlog_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-findlog_password}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-findlog_user} -d ${POSTGRES_DB:-findlog}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - findlog_net
+
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: findlog_web
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      DB_ENGINE: django.db.backends.postgresql
+      DB_NAME: ${DB_NAME:-findlog}
+      DB_USER: ${DB_USER:-findlog_user}
+      DB_PASSWORD: ${DB_PASSWORD:-findlog_password}
+      DB_HOST: db
+      DB_PORT: ${DB_PORT:-5432}
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - static_data:/app/staticfiles
+      - media_data:/app/media
+    expose:
+      - "8000"
+    command: >
+      sh -c "python manage.py migrate --noinput &&
+             python manage.py collectstatic --noinput &&
+             exec gunicorn setup.wsgi:application --bind 0.0.0.0:8000 --workers ${GUNICORN_WORKERS:-3} --threads ${GUNICORN_THREADS:-2} --timeout 60 --access-logfile - --error-logfile -"
+    networks:
+      - findlog_net
+
+  nginx:
+    image: nginx:1.27-alpine
+    container_name: findlog_nginx
+    restart: unless-stopped
+    depends_on:
+      - web
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./deploy/nginx/findlog.conf:/etc/nginx/conf.d/default.conf:ro
+      - static_data:/app/staticfiles:ro
+      - media_data:/app/media:ro
+      # Em servidor com TLS/HTTPS (porta 443), monte seus certificados em ./deploy/nginx/certs:
+      # - ./deploy/nginx/certs:/etc/nginx/certs:ro
+    networks:
+      - findlog_net
+
+volumes:
+  postgres_data:
+  media_data:
+  static_data:
+
+networks:
+  findlog_net:
+    driver: bridge

@@ -1,14 +1,11 @@
 from datetime import timedelta
 from django.shortcuts import render, redirect, get_object_or_404
 from django.contrib import messages
-from django.core.paginator import Paginator
-from django.db.models import Count
 from django.http import JsonResponse
 from findlog.forms.auth import LoginForm, EsqueciSenhaForm
 from findlog.forms.contato import ContatoForm
+from findlog.services import item_service
 from findlog.utils import (
-    _serializar_item_vitrine_publica,
-    filtrar_itens_feed,
     gerar_senha_provisoria,
     limpar_rate_limit,
     obter_ip_usuario,
@@ -17,7 +14,7 @@ from findlog.utils import (
     verificar_rate_limit,
 )
 from django.contrib.auth import login, logout
-from findlog.models import Perfil, Instituicao, Item, Sala
+from findlog.models import Perfil, Instituicao
 from django.contrib.auth.decorators import login_required
 from django.template.loader import render_to_string
 from django.utils.html import strip_tags
@@ -321,71 +318,46 @@ def vitrine_publica_view(request, slug_instituicao):
     """
     Vitrine pública somente leitura de itens encontrados de uma instituição/campus,
     acessível diretamente via QR Code nos murais dos prédios sem exigir login.
-    Oculta dados pessoais de quem encontrou ou cadastrou o item e protege itens LGPD.
     """
     instituicao = get_object_or_404(Instituicao, slug=slug_instituicao, ativo=True)
-
-    base_qs = Item.objects.filter(
-        instituicao=instituicao,
-        status=Item.StatusItem.ENCONTRADO,
-    ).select_related("categoria", "local", "instituicao")
 
     predio_filtro = request.GET.get("predio", "").strip()
     termo_busca = request.GET.get("q", "").strip()
     categoria_filtro = request.GET.get("categoria", "").strip()
     ordem = request.GET.get("ordem", "recent").strip()
 
-    itens_qs = filtrar_itens_feed(
-        base_qs,
+    vitrine = item_service.obter_vitrine_publica(
+        instituicao,
         termo_busca=termo_busca,
         categoria_filtro=categoria_filtro,
         ordem=ordem,
         predio_filtro=predio_filtro,
+        pagina=request.GET.get("page", 1),
     )
-
-    paginator = Paginator(itens_qs, 12)
-    page_obj = paginator.get_page(request.GET.get("page", 1))
+    page_obj = vitrine["page_obj"]
 
     if request.GET.get("format") == "json":
         return JsonResponse(
             {
-                "itens": [_serializar_item_vitrine_publica(item) for item in page_obj],
+                "itens": [item_service.serializar_item_vitrine_publica(item) for item in page_obj],
                 "has_next": page_obj.has_next(),
                 "next_page": page_obj.next_page_number() if page_obj.has_next() else None,
-                "total_itens": paginator.count,
+                "total_itens": vitrine["total_itens"],
             }
         )
-
-    predios_disponiveis = list(
-        Sala.objects.filter(instituicao=instituicao, ativa=True)
-        .exclude(predio="")
-        .values_list("predio", flat=True)
-        .distinct()
-        .order_by("predio")
-    )
-
-    categorias_resumo = (
-        base_qs.values("categoria__nome")
-        .annotate(total=Count("pk"))
-        .order_by("categoria__nome")
-    )
-    categorias_disponiveis = [
-        {"nome": row["categoria__nome"] or "Sem categoria", "total": row["total"]}
-        for row in categorias_resumo
-    ]
 
     contexto = {
         "instituicao": instituicao,
         "itens": page_obj,
-        "total_itens": paginator.count,
+        "total_itens": vitrine["total_itens"],
         "has_next": page_obj.has_next(),
         "next_page": page_obj.next_page_number() if page_obj.has_next() else "",
         "predio_filtro": predio_filtro,
         "termo_busca": termo_busca,
         "categoria_filtro": categoria_filtro,
         "ordem": ordem,
-        "predios_disponiveis": predios_disponiveis,
-        "categorias_disponiveis": categorias_disponiveis,
+        "predios_disponiveis": vitrine["predios_disponiveis"],
+        "categorias_disponiveis": vitrine["categorias_disponiveis"],
         "token_convite": instituicao.token_convite,
     }
     return render(request, "public/vitrine.html", contexto)

@@ -1,24 +1,20 @@
-import os
-import re
-import string
-import random
-import secrets
-import unicodedata
 import base64
+import random
+import re
+import secrets
+import string
+import unicodedata
 from io import BytesIO
+
 import qrcode
-from PIL import Image, ImageFilter, ImageOps, UnidentifiedImageError
+from django.contrib import messages
 from django.core.cache import cache
 from django.core.exceptions import ValidationError
-from django.core.files.base import ContentFile
-from django.utils.text import slugify
-from django.shortcuts import redirect
-from django.http import Http404
-from django.contrib import messages
 from django.core.paginator import Paginator
+from django.http import Http404
+from django.shortcuts import redirect
 from django.utils.http import url_has_allowed_host_and_scheme
-from django.utils.timesince import timesince
-from django.db.models import Q
+from django.utils.text import slugify
 
 
 def apenas_digitos(valor: str) -> str:
@@ -121,7 +117,6 @@ def validar_cnpj(valor):
     """
     Valida um CNPJ brasileiro (aceitando formatado ou apenas dígitos)
     verificando tamanho, sequências repetidas e dígitos verificadores.
-    Lança ValidationError caso seja inválido.
     """
     if not valor:
         return
@@ -131,7 +126,6 @@ def validar_cnpj(valor):
     if len(cnpj) != 14:
         raise ValidationError("CNPJ inválido: deve conter 14 dígitos.")
 
-    # Bloqueia sequências inválidas de dígitos iguais (ex: 11.111.111/1111-11)
     if len(set(cnpj)) == 1:
         raise ValidationError("CNPJ inválido.")
 
@@ -164,13 +158,11 @@ def validar_cpf(valor: str) -> None:
     """
     cpf = apenas_digitos(valor)
 
-    # Verifica tamanho exato e rejeita sequências repetidas (ex: 111.111.111-11)
     if len(cpf) != 11 or cpf == cpf[0] * 11:
         raise ValidationError(
             "CPF inválido: certifique-se de que possui 11 dígitos válidos."
         )
 
-    # Validação do primeiro dígito verificador
     soma_1 = sum(int(cpf[i]) * (10 - i) for i in range(9))
     resto_1 = (soma_1 * 10) % 11
     digito_1 = 0 if resto_1 == 10 else resto_1
@@ -178,7 +170,6 @@ def validar_cpf(valor: str) -> None:
     if int(cpf[9]) != digito_1:
         raise ValidationError("CPF inválido: dígito verificador incorreto.")
 
-    # Validação do segundo dígito verificador
     soma_2 = sum(int(cpf[i]) * (11 - i) for i in range(10))
     resto_2 = (soma_2 * 10) % 11
     digito_2 = 0 if resto_2 == 10 else resto_2
@@ -197,20 +188,18 @@ def formatar_cpf(cpf: str) -> str:
 
 def obter_ip_usuario(request):
     x_forwarded_for = request.META.get("HTTP_X_FORWARDED_FOR")
-
     if x_forwarded_for:
         return x_forwarded_for.split(",")[0].strip()
-
     return request.META.get("REMOTE_ADDR")
 
 
 def redirecionar_por_perfil(request, usuario):
-    from .models import Perfil
-
     """
     Encaminha o usuário para o painel correspondente ao seu perfil,
-    respeitando o parâmetro ?next= apenas se pertencer ao mesmo host.
+    respeitando ?next= apenas se pertencer ao mesmo host.
     """
+    from .models import Perfil
+
     next_url = request.GET.get("next") or request.POST.get("next")
     if next_url and url_has_allowed_host_and_scheme(
         url=next_url,
@@ -219,11 +208,9 @@ def redirecionar_por_perfil(request, usuario):
     ):
         return redirect(next_url)
 
-    # 1. Superusuário vai direto para o Dashboard Admin
     if usuario.is_superuser:
         return redirect("dashboard_admin")
 
-    # 2. Administrador comum vai para a dashboard personalizada
     if usuario.tipo == Perfil.TipoUsuario.ADMINISTRADOR:
         return redirect("dashboard_admin")
     elif usuario.tipo == Perfil.TipoUsuario.SERVIDOR:
@@ -233,10 +220,7 @@ def redirecionar_por_perfil(request, usuario):
 
 
 def _obter_instituicao_do_servidor(request):
-    """
-    Função auxiliar para recuperar a instituição do servidor autenticado.
-    Ajuste de acordo com o relacionamento do seu User (ex: request.user.servidor.instituicao).
-    """
+    """Recupera a instituição do servidor autenticado a partir do objeto request."""
     try:
         return request.user.servidor.instituicao
     except AttributeError:
@@ -250,10 +234,9 @@ def gerar_senha_provisoria(tamanho=10):
 
 
 def _obter_instituicao_por_token(token):
+    """Decodifica e valida o token assinado da instituição."""
     from .models import Instituicao
 
-    """Decodifica e valida o token assinado da instituição."""
-    # Se quiser que o link expire em 30 dias, passe: max_age=60 * 60 * 24 * 30
     instituicao = Instituicao.obter_por_token(token, max_age=None)
     if not instituicao:
         raise Http404("Link de convite inválido ou expirado.")
@@ -261,10 +244,7 @@ def _obter_instituicao_por_token(token):
 
 
 def gerar_qrcode_base64(texto, fill_color="#0B2347", back_color="#FFFFFF"):
-    """
-    Gera uma imagem PNG de QR Code codificada em Base64 (Data URI)
-    pronta para ser renderizada em tags <img src="..."> e baixada.
-    """
+    """Gera uma imagem PNG de QR Code em Base64 (Data URI)."""
     qr = qrcode.QRCode(
         version=None,
         error_correction=qrcode.constants.ERROR_CORRECT_M,
@@ -275,7 +255,6 @@ def gerar_qrcode_base64(texto, fill_color="#0B2347", back_color="#FFFFFF"):
     qr.make(fit=True)
 
     img = qr.make_image(fill_color=fill_color, back_color=back_color)
-
     buffer = BytesIO()
     img.save(buffer, format="PNG")
     img_str = base64.b64encode(buffer.getvalue()).decode("utf-8")
@@ -312,8 +291,8 @@ def _obter_instituicao_servidor(request):
 
 def redirecionar_origem(request, fallback="servidor_listar_salas", **fallback_kwargs):
     """
-    Retorna para a URL informada em POST['next'] ou HTTP_REFERER,
-    desde que pertença ao mesmo host. Caso contrário, vai para o fallback.
+    Retorna para a URL informada em POST['next'] ou HTTP_REFERER se pertencer
+    ao mesmo host. Caso contrário, vai para o fallback.
     """
     destino = request.POST.get("next") or request.META.get("HTTP_REFERER")
     if destino and url_has_allowed_host_and_scheme(
@@ -325,296 +304,13 @@ def redirecionar_origem(request, fallback="servidor_listar_salas", **fallback_kw
     return redirect(fallback, **fallback_kwargs)
 
 
-def _serializar_item_feed(item):
-    """Serializa um Item para carregamento incremental (scroll infinito) no feed."""
-    dados_sensiveis = bool(getattr(item, "contem_dados_sensiveis", False))
-    foto_url = "" if dados_sensiveis else (item.foto.url if item.foto else "")
-    thumb_url = (
-        ""
-        if dados_sensiveis
-        else (
-            item.thumbnail.url
-            if getattr(item, "thumbnail", None)
-            else (item.foto.url if item.foto else "")
-        )
-    )
-    data_ref = getattr(item, "data_hora_encontrado", None) or item.data_registro
-    return {
-        "uuid": str(item.uuid),
-        "codigo": item.codigo or str(item.uuid)[:8],
-        "nome": item.titulo_publico if dados_sensiveis else (item.nome or "Item sem identificação"),
-        "descricao": item.descricao_publica if dados_sensiveis else (item.descricao or ""),
-        "contem_dados_sensiveis": dados_sensiveis,
-        "status": item.status,
-        "status_label": item.get_status_display(),
-        "categoria": item.categoria.nome if item.categoria else "Sem categoria",
-        "local": item.local.nome if item.local else "Local não informado",
-        "predio": item.local.predio if item.local else "",
-        "local_guardado": item.local_guardado.nome if item.local_guardado else "",
-        "marca_ou_modelo": "" if dados_sensiveis else (item.marca_ou_modelo or ""),
-        "cor": "" if dados_sensiveis else (item.cor or ""),
-        "material": "" if dados_sensiveis else (item.material or ""),
-        "tamanho": "" if dados_sensiveis else (item.tamanho or ""),
-        "foto_url": foto_url,
-        "thumbnail_url": thumb_url,
-        "data_registro_fmt": data_ref.strftime("%d/%m/%Y"),
-        "tempo_atras": f"{timesince(data_ref)} atrás",
-        "timestamp": int(data_ref.timestamp()),
-        "instituicao_nome": item.instituicao.nome,
-        "instituicao_cnpj": item.instituicao.cnpj,
-    }
-
-
-def _serializar_item_vitrine_publica(item):
-    """
-    Serializa um Item para a vitrine pública somente leitura via QR Code.
-    Omite dados pessoais de quem encontrou/cadastrou/guarda o item e aplica
-    proteção LGPD quando `contem_dados_sensiveis=True`.
-    """
-    dados_sensiveis = bool(getattr(item, "contem_dados_sensiveis", False))
-    thumb_url = (
-        ""
-        if dados_sensiveis
-        else (
-            item.thumbnail.url
-            if getattr(item, "thumbnail", None)
-            else (item.foto.url if item.foto else "")
-        )
-    )
-    data_ref = getattr(item, "data_hora_encontrado", None) or item.data_registro
-    return {
-        "uuid": str(item.uuid),
-        "codigo": item.codigo or str(item.uuid)[:8],
-        "nome": item.titulo_publico,
-        "descricao": item.descricao_publica,
-        "contem_dados_sensiveis": dados_sensiveis,
-        "categoria": item.categoria.nome if item.categoria else "Sem categoria",
-        "local": item.local.nome if item.local else "Local não informado",
-        "predio": item.local.predio if item.local else "",
-        "marca_ou_modelo": "" if dados_sensiveis else (item.marca_ou_modelo or ""),
-        "cor": "" if dados_sensiveis else (item.cor or ""),
-        "material": "" if dados_sensiveis else (item.material or ""),
-        "tamanho": "" if dados_sensiveis else (item.tamanho or ""),
-        "thumbnail_url": thumb_url,
-        "data_encontrado_fmt": data_ref.strftime("%d/%m/%Y %H:%M"),
-        "tempo_atras": f"{timesince(data_ref)} atrás",
-        "instituicao_nome": item.instituicao.nome,
-    }
-
-
-# Constantes centralizadas para evitar repetição de listas de status
-
-
-
-def obter_instituicao_ativa(request, usuario=None):
-    """
-    Retorna a instituição ativa vinculada ao usuário com base no CNPJ
-    salvo na sessão, fazendo fallback para a primeira instituição ativa.
-    """
-    user = usuario or request.user
-    cnpj_sessao = request.session.get("instituicao_cnpj")
-    instituicao = None
-
-    if cnpj_sessao:
-        instituicao = user.instituicao.filter(cnpj=cnpj_sessao, ativo=True).first()
-
-    if not instituicao:
-        instituicao = user.instituicao.filter(ativo=True).first()
-
-    return instituicao
-
-
-def filtrar_itens_feed(
-    queryset,
-    termo_busca="",
-    categoria_filtro="",
-    codigos_salvos="",
-    ordem="recent",
-    predio_filtro="",
-):
-    """
-    Aplica filtros de pesquisa textual, categoria, prédio, códigos salvos e ordenação
-    ao queryset de itens do feed/vitrine.
-    """
-    if termo_busca:
-        queryset = queryset.filter(
-            Q(nome__icontains=termo_busca)
-            | Q(codigo__icontains=termo_busca)
-            | Q(categoria__nome__icontains=termo_busca)
-            | Q(local__nome__icontains=termo_busca)
-            | Q(local__predio__icontains=termo_busca)
-            | Q(marca_ou_modelo__icontains=termo_busca)
-            | Q(cor__icontains=termo_busca)
-            | Q(material__icontains=termo_busca)
-            | Q(descricao__icontains=termo_busca)
-        )
-
-    if predio_filtro:
-        queryset = queryset.filter(
-            Q(local__predio__iexact=predio_filtro)
-            | Q(local__predio__iexact=f"Bloco {predio_filtro}")
-            | Q(local__predio__iexact=f"Prédio {predio_filtro}")
-            | Q(local__predio__iexact=f"Predio {predio_filtro}")
-            | Q(local__predio__iendswith=f" {predio_filtro}")
-        )
-
-    if categoria_filtro:
-        if categoria_filtro == "Sem categoria":
-            queryset = queryset.filter(categoria__isnull=True)
-        else:
-            queryset = queryset.filter(categoria__nome=categoria_filtro)
-
-    if codigos_salvos:
-        lista_codigos = [c.strip() for c in codigos_salvos.split(",") if c.strip()]
-        queryset = queryset.filter(codigo__in=lista_codigos)
-
-    return queryset.order_by("data_registro" if ordem == "old" else "-data_registro")
-
-
-
-def atualizar_sessao_perfil(request, usuario):
-    """
-    Sincroniza na sessão os dados exibidos no cabeçalho/sidebar após edição do perfil.
-    """
-    if usuario.nome:
-        request.session["primeiro_nome"] = usuario.nome.split()[0]
-
-    if usuario.foto:
-        request.session["foto_url"] = usuario.foto.url
-    else:
-        request.session.pop("foto_url", None)
-
-
 def extrair_mensagem_validacao(exc, fallback="Não foi possível concluir a operação."):
-    """
-    Extrai a primeira mensagem de um ValidationError de forma segura.
-    """
+    """Extrai a primeira mensagem de um ValidationError de forma segura."""
     return exc.messages[0] if getattr(exc, "messages", None) else fallback
 
 
 # ==============================================================================
-# SEGURANÇA: UPLOAD DE IMAGENS (PILLOW + EXIF STRIP + WEBP + THUMBNAIL)
-# ==============================================================================
-
-EXTENSOES_IMAGEM_PERMITIDAS = {".jpg", ".jpeg", ".png", ".webp"}
-FORMATOS_IMAGEM_PERMITIDOS = {"JPEG", "PNG", "WEBP"}
-TAMANHO_MAXIMO_IMAGEM_BYTES = 5 * 1024 * 1024  # 5 MB
-
-
-def validar_imagem_upload(arquivo):
-    """
-    Valida extensão, tamanho máximo e assinatura real da imagem com Pillow.
-    Lança ValidationError se o arquivo for inválido ou potencialmente malicioso.
-    """
-    if not arquivo:
-        return
-
-    nome_arquivo = getattr(arquivo, "name", "") or ""
-    extensao = os.path.splitext(nome_arquivo)[1].lower()
-    if extensao not in EXTENSOES_IMAGEM_PERMITIDAS:
-        raise ValidationError(
-            "Formato de arquivo não permitido. Envie uma imagem JPG, JPEG, PNG ou WEBP."
-        )
-
-    tamanho = getattr(arquivo, "size", None)
-    if tamanho is not None and tamanho > TAMANHO_MAXIMO_IMAGEM_BYTES:
-        raise ValidationError("A imagem não pode ultrapassar 5 MB.")
-
-    try:
-        posicao_inicial = arquivo.tell() if hasattr(arquivo, "tell") else None
-    except Exception:
-        posicao_inicial = None
-
-    try:
-        if hasattr(arquivo, "seek"):
-            arquivo.seek(0)
-        with Image.open(arquivo) as img:
-            img.verify()
-        if hasattr(arquivo, "seek"):
-            arquivo.seek(0)
-        with Image.open(arquivo) as img:
-            img.load()
-            formato = (img.format or "").upper()
-            largura, altura = img.size
-    except (UnidentifiedImageError, OSError, ValueError) as exc:
-        raise ValidationError(
-            "O arquivo enviado não é uma imagem válida ou está corrompido."
-        ) from exc
-    finally:
-        if hasattr(arquivo, "seek"):
-            try:
-                arquivo.seek(posicao_inicial if posicao_inicial is not None else 0)
-            except Exception:
-                pass
-
-    if formato not in FORMATOS_IMAGEM_PERMITIDOS:
-        raise ValidationError(
-            "Tipo real de imagem não suportado. Utilize apenas arquivos JPG, PNG ou WEBP."
-        )
-
-    if largura <= 0 or altura <= 0:
-        raise ValidationError("A imagem possui dimensões inválidas.")
-
-
-def _remover_exif_imagem(img: Image.Image) -> Image.Image:
-    """
-    Corrige a orientação via EXIF antes de descartar todos os metadados
-    (GPS, câmera, ICC/EXIF) criando uma cópia limpa apenas dos pixels.
-    """
-    img_corrigida = ImageOps.exif_transpose(img)
-    tem_alpha = img_corrigida.mode in ("RGBA", "LA") or (
-        img_corrigida.mode == "P" and "transparency" in img_corrigida.info
-    )
-    modo_destino = "RGBA" if tem_alpha else "RGB"
-    img_convertida = img_corrigida.convert(modo_destino)
-
-    img_limpa = Image.new(modo_destino, img_convertida.size)
-    img_limpa.putdata(list(img_convertida.getdata()))
-    return img_limpa
-
-
-def processar_imagem_item_webp(
-    arquivo,
-    nome_base="item",
-    max_size=(1280, 1280),
-    thumb_size=(400, 400),
-    ofuscar_thumbnail=False,
-):
-    """
-    Remove metadados EXIF, redimensiona e gera:
-      - imagem principal otimizada em .webp
-      - thumbnail leve em .webp para exibição no feed (com blur pesado quando LGPD ativo)
-    Retorna a tupla (ContentFile_principal, ContentFile_thumbnail).
-    """
-    if hasattr(arquivo, "seek"):
-        arquivo.seek(0)
-
-    with Image.open(arquivo) as img_original:
-        img_limpa = _remover_exif_imagem(img_original)
-
-    stem = os.path.splitext(os.path.basename(str(nome_base or "item")))[0] or "item"
-
-    # Imagem principal otimizada
-    img_principal = img_limpa.copy()
-    img_principal.thumbnail(max_size, Image.Resampling.LANCZOS)
-    buffer_principal = BytesIO()
-    img_principal.save(buffer_principal, format="WEBP", quality=82, method=4)
-    conteudo_principal = ContentFile(buffer_principal.getvalue(), name=f"{stem}.webp")
-
-    # Thumbnail leve para o feed mobile (aplica blur pesado em itens com dados sensíveis)
-    img_thumb = img_limpa.copy()
-    img_thumb.thumbnail(thumb_size, Image.Resampling.LANCZOS)
-    if ofuscar_thumbnail:
-        img_thumb = img_thumb.filter(ImageFilter.GaussianBlur(radius=30))
-    buffer_thumb = BytesIO()
-    img_thumb.save(buffer_thumb, format="WEBP", quality=75, method=4)
-    conteudo_thumb = ContentFile(buffer_thumb.getvalue(), name=f"{stem}_thumb.webp")
-
-    return conteudo_principal, conteudo_thumb
-
-
-# ==============================================================================
-# SEGURANÇA: RATE LIMITING EM CACHE PARA AUTENTICAÇÃO
+# RATE LIMITING EM CACHE PARA AUTENTICAÇÃO
 # ==============================================================================
 
 
@@ -652,3 +348,25 @@ def limpar_rate_limit(prefixo: str, identificador: str) -> None:
     if not identificador:
         return
     cache.delete(_montar_chave_rate_limit(prefixo, identificador))
+
+
+# ==============================================================================
+# COMPATIBILIDADE RETROATIVA COM MIGRAÇÕES E TESTES LEGADOS
+# (Implementações reais residem em findlog.services.*)
+# ==============================================================================
+
+from .services.item_service import (  # noqa: E402, F401
+    EXTENSOES_IMAGEM_PERMITIDAS,
+    FORMATOS_IMAGEM_PERMITIDOS,
+    TAMANHO_MAXIMO_IMAGEM_BYTES,
+    filtrar_itens_feed,
+    processar_imagem_item_webp,
+    remover_exif_imagem as _remover_exif_imagem,
+    serializar_item_feed as _serializar_item_feed,
+    serializar_item_vitrine_publica as _serializar_item_vitrine_publica,
+    validar_imagem_upload,
+)
+from .services.perfil_service import (  # noqa: E402, F401
+    atualizar_sessao_perfil,
+    obter_instituicao_ativa,
+)
