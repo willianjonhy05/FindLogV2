@@ -1,0 +1,13 @@
+{% comment %}Senha manual (id = name) com mostrar/ocultar. Parâmetros: name · label · errors · placeholder · help{% endcomment %}
+<div>
+  <label for="{{ name }}" class="form-label">{{ label }} <span class="text-danger" aria-hidden="true">*</span></label>
+  <div class="password-container">
+    <span class="password-icon" aria-hidden="true"><i class="bi bi-lock"></i></span>
+    <input type="password" id="{{ name }}" name="{{ name }}" class="form-control{% if errors %} is-invalid{% endif %}"
+           autocomplete="new-password" placeholder="{{ placeholder|default:'' }}" required aria-required="true"
+           {% if errors %}aria-invalid="true" aria-describedby="{{ name }}_erro"{% elif help %}aria-describedby="{{ name }}_ajuda"{% endif %}>
+    <button type="button" class="toggle-senha" data-target="{{ name }}" aria-label="Mostrar senha" aria-pressed="false"><i class="bi bi-eye" aria-hidden="true"></i></button>
+  </div>
+  {% if errors %}<div class="invalid-feedback d-block" id="{{ name }}_erro">{% for e in errors %}{{ e }} {% endfor %}</div>
+  {% elif help %}<p class="form-text" id="{{ name }}_ajuda">{{ help }}</p>{% endif %}
+</div>

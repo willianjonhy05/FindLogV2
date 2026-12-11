@@ -1,0 +1,9 @@
+{% comment %}
+  Estado vazio. Parâmetros: icon · title · text · action_url · action_label · action_icon
+{% endcomment %}
+<div class="fl-empty">
+  <span class="fl-empty-icon" aria-hidden="true"><i class="bi {{ icon|default:'bi-inbox' }}"></i></span>
+  <h2 class="fl-empty-title">{{ title }}</h2>
+  {% if text %}<p class="fl-empty-text">{{ text }}</p>{% endif %}
+  {% if action_url %}<a href="{{ action_url }}" class="btn btn-primary mt-2"><i class="bi {{ action_icon|default:'bi-arrow-right' }}" aria-hidden="true"></i> {{ action_label }}</a>{% endif %}
+</div>

@@ -1,342 +1,84 @@
 {% extends "serv/base.html" %}
-{% load static %}
+{% comment %}
+  Detalhe de sala: dados, classificação e ações (itens, editar, ativar/
+  desativar, excluir). Modais compartilhados preenchidos por app.js.
+{% endcomment %}
 
 {% block title %}Sala {{ sala.codigo }} | {{ sala.instituicao.nome }}{% endblock %}
-
-{% block extra_head %}
-<link rel="stylesheet" href="{% static 'css/salas.css' %}">
-{% endblock %}
+{% block page_id %}serv-sala{% endblock %}
 
 {% block content %}
-<div class="container-fluid px-0">
+<header class="fl-page-header">
+  <div>
+    <ol class="fl-breadcrumb">
+      <li><a href="{% url 'servidor_listar_salas' %}">Salas</a></li>
+      <li aria-current="page">{{ sala.codigo }}</li>
+    </ol>
+    <h1 class="fl-page-title d-flex flex-wrap align-items-center gap-2">
+      {{ sala.nome }}
+      {% include "partials/_status_ativo.html" with ativo=sala.ativa rotulo_ativo="Ativa" rotulo_inativo="Inativa" %}
+    </h1>
+    <p class="fl-page-subtitle">Unidade: <strong>{% firstof sala.instituicao.nome request.session.instituicao_nome %}</strong></p>
+  </div>
+  <div class="fl-page-actions">
+    <a href="{% url 'servidor_itens_por_sala' sala.codigo %}" class="btn btn-primary"><i class="bi bi-box-seam" aria-hidden="true"></i> Itens nesta sala</a>
+  </div>
+</header>
 
-    <!-- ====================================================================
-         1. HERO CARD DO MÓDULO (Cabeçalho e Navegação)
-         ==================================================================== -->
-    <section class="dash-hero-card mb-4">
-        <div class="row align-items-center g-3">
-            <div class="col-12 col-lg-7">
-                <div class="d-flex align-items-center gap-3">
-                    <div class="dash-hero-icon d-none d-sm-grid">
-                        <i class="bi bi-door-open-fill"></i>
-                    </div>
-                    <div>
-                        <div class="d-flex align-items-center gap-2 flex-wrap mb-1">
-                            <span class="sala-badge-code">
-                                <i class="bi bi-tag-fill me-1 text-muted"></i>{{ sala.codigo }}
-                            </span>
-                            {% if sala.ativa %}
-                                <span class="sala-badge sala-badge-active">
-                                    <i class="bi bi-check-circle-fill"></i> Ativa
-                                </span>
-                            {% else %}
-                                <span class="sala-badge sala-badge-inactive">
-                                    <i class="bi bi-dash-circle-fill"></i> Inativa
-                                </span>
-                            {% endif %}
-                        </div>
-                        <h1 class="dash-hero-title mb-1">
-                            {{ sala.nome }}
-                        </h1>
-                        <p class="dash-hero-subtitle mb-0">
-                            Unidade: <strong>{% firstof sala.instituicao.nome request.session.instituicao_nome %}</strong>
-                        </p>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Botões Principais no Hero -->
-            <div class="col-12 col-lg-5 text-start text-lg-end">
-                <div class="d-flex flex-wrap gap-2 justify-content-lg-end">
-                    <a href="{% url 'servidor_listar_salas' %}" class="dash-btn-hero btn-secondary-custom flex-fill flex-sm-grow-0">
-                        <i class="bi bi-arrow-left"></i> Voltar
-                    </a>
-                    <a href="{% url 'servidor_itens_por_sala' sala.codigo %}" class="dash-btn-hero btn-primary-custom flex-fill flex-sm-grow-0">
-                        <i class="bi bi-box-seam-fill"></i> Ver Itens nesta Sala
-                    </a>
-                </div>
-            </div>
+<div class="split">
+  <section class="fl-card" aria-labelledby="dadosSalaTitulo">
+    <header class="fl-card-header">
+      <h2 class="fl-card-title" id="dadosSalaTitulo"><i class="bi bi-info-square me-2" aria-hidden="true"></i>Dados e localização</h2>
+      <span class="font-mono small text-subtle">{{ sala.codigo }}</span>
+    </header>
+    <div class="fl-card-body">
+      <dl class="detail-list is-3">
+        <div class="is-full"><dt>Nome</dt><dd>{{ sala.nome }}</dd></div>
+        <div><dt>Prédio / bloco</dt><dd>{{ sala.predio }}</dd></div>
+        <div><dt>Andar</dt><dd>{{ sala.andar }}</dd></div>
+        <div><dt>Ramal / telefone</dt><dd>{% if sala.telefone %}{{ sala.telefone_formatado }}{% else %}<span class="text-subtle">Não informado</span>{% endif %}</dd></div>
+        <div class="is-full"><dt>Classificação</dt>
+          <dd class="fl-cluster">
+            {% if sala.laboratorio %}<span class="status-badge status-encontrado has-icon"><i class="bi bi-pc-display" aria-hidden="true"></i> Laboratório</span>{% endif %}
+            {% if sala.sala_de_aula %}<span class="status-badge status-analise has-icon"><i class="bi bi-easel" aria-hidden="true"></i> Sala de aula</span>{% endif %}
+            {% if not sala.laboratorio and not sala.sala_de_aula %}<span class="status-badge status-outro">Sem classificação específica</span>{% endif %}
+          </dd>
         </div>
-    </section>
-
-    <!-- ====================================================================
-         2. MENSAGENS FLASH
-         ==================================================================== -->
-    {% if messages %}
-        <div class="mb-3">
-            {% for message in messages %}
-                <div class="alert alert-{% if message.tags == 'error' %}danger{% else %}{{ message.tags }}{% endif %} alert-dismissible fade show shadow-sm" role="alert">
-                    <div class="d-flex align-items-center gap-2">
-                        <i class="bi bi-info-circle-fill"></i>
-                        <span>{{ message }}</span>
-                    </div>
-                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-                </div>
-            {% endfor %}
+        <div class="is-full"><dt>Descrição e pontos de referência</dt>
+          <dd>{% if sala.descricao %}{{ sala.descricao|linebreaksbr }}{% else %}<span class="text-subtle">Nenhuma observação cadastrada.</span>{% endif %}</dd>
         </div>
-    {% endif %}
-
-    <div class="row g-4">
-        <!-- ================================================================
-             3. COLUNA ESQUERDA: INFORMAÇÕES DETALHADAS DA SALA
-             ================================================================ -->
-        <div class="col-12 col-lg-8">
-            <div class="sala-feed-card h-100 p-4">
-                <div class="d-flex justify-content-between align-items-center border-bottom pb-3 mb-4">
-                    <h2 class="h5 fw-bold text-dark mb-0">
-                        <i class="bi bi-info-square me-2 text-primary"></i>Dados e Localização do Ambiente
-                    </h2>
-                    <span class="text-muted small font-monospace">ID: {{ sala.codigo }}</span>
-                </div>
-
-                <div class="row g-4">
-                    <!-- Nome -->
-                    <div class="col-12 col-md-6">
-                        <span class="text-uppercase text-muted fw-bold d-block mb-1" style="font-size: 0.75rem; letter-spacing: 0.5px;">
-                            Identificação / Nome
-                        </span>
-                        <p class="fw-semibold text-dark fs-6 mb-0">{{ sala.nome }}</p>
-                    </div>
-
-                    <!-- Tipo de Ambiente -->
-                    <div class="col-12 col-md-6">
-                        <span class="text-uppercase text-muted fw-bold d-block mb-1" style="font-size: 0.75rem; letter-spacing: 0.5px;">
-                            Classificação do Espaço
-                        </span>
-                        <div class="d-flex flex-wrap gap-2">
-                            {% if sala.laboratorio %}
-                                <span class="badge bg-info-subtle text-info border border-info-subtle px-2 py-1">
-                                    <i class="bi bi-pc-display me-1"></i> Laboratório
-                                </span>
-                            {% endif %}
-                            {% if sala.sala_de_aula %}
-                                <span class="badge bg-primary-subtle text-primary border border-primary-subtle px-2 py-1">
-                                    <i class="bi bi-easel me-1"></i> Sala de Aula
-                                </span>
-                            {% endif %}
-                            {% if not sala.laboratorio and not sala.sala_de_aula %}
-                                <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle px-2 py-1">
-                                    <i class="bi bi-building me-1"></i> Sem classificação específica
-                                </span>
-                            {% endif %}
-                        </div>
-                    </div>
-
-                    <!-- Prédio / Bloco -->
-                    <div class="col-6 col-md-4">
-                        <span class="text-uppercase text-muted fw-bold d-block mb-1" style="font-size: 0.75rem; letter-spacing: 0.5px;">
-                            Prédio / Bloco
-                        </span>
-                        <p class="text-dark fw-medium mb-0">
-                            <i class="bi bi-building text-muted me-1"></i>{{ sala.predio }}
-                        </p>
-                    </div>
-
-                    <!-- Andar -->
-                    <div class="col-6 col-md-4">
-                        <span class="text-uppercase text-muted fw-bold d-block mb-1" style="font-size: 0.75rem; letter-spacing: 0.5px;">
-                            Andar / Pavimento
-                        </span>
-                        <p class="text-dark fw-medium mb-0">
-                            <i class="bi bi-layers text-muted me-1"></i>{{ sala.andar }}
-                        </p>
-                    </div>
-
-                    <!-- Telefone / Ramal -->
-                    <div class="col-12 col-md-4">
-                        <span class="text-uppercase text-muted fw-bold d-block mb-1" style="font-size: 0.75rem; letter-spacing: 0.5px;">
-                            Ramal / Telefone
-                        </span>
-                        <p class="text-dark fw-medium mb-0">
-                            {% if sala.telefone %}
-                                <i class="bi bi-telephone text-muted me-1"></i>{{ sala.telefone_formatado }}
-                            {% else %}
-                                <span class="text-muted small">Não informado</span>
-                            {% endif %}
-                        </p>
-                    </div>
-
-                    <!-- Descrição -->
-                    <div class="col-12">
-                        <hr class="my-1 opacity-25">
-                    </div>
-
-                    <div class="col-12">
-                        <span class="text-uppercase text-muted fw-bold d-block mb-2" style="font-size: 0.75rem; letter-spacing: 0.5px;">
-                            Descrição e Pontos de Referência
-                        </span>
-                        {% if sala.descricao %}
-                            <div class="p-3 rounded-3 bg-light border text-secondary-custom" style="font-size: 0.925rem;">
-                                {{ sala.descricao|linebreaksbr }}
-                            </div>
-                        {% else %}
-                            <p class="text-muted small fst-italic mb-0">
-                                Nenhuma observação ou ponto de referência cadastrado para este local.
-                            </p>
-                        {% endif %}
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <!-- ================================================================
-             4. COLUNA DIREITA: PAINEL DE GERENCIAMENTO E AÇÕES
-             ================================================================ -->
-        <div class="col-12 col-lg-4">
-            <div class="sala-feed-card p-4">
-                <h2 class="h5 fw-bold text-dark border-bottom pb-3 mb-3">
-                    <i class="bi bi-sliders me-2 text-primary"></i>Gerenciar Sala
-                </h2>
-                <p class="text-secondary-custom small mb-4">
-                    Ações operacionais disponíveis para este ambiente na unidade <strong>{{ sala.instituicao.nome }}</strong>.
-                </p>
-
-                <div class="d-grid gap-2">
-                    <!-- 1. Ver Itens nesta Sala -->
-                    <a href="{% url 'servidor_itens_por_sala' sala.codigo %}" class="btn btn-primary-custom d-flex align-items-center justify-content-center gap-2 py-2">
-                        <i class="bi bi-box-seam"></i>
-                        <span>Ver Itens nesta Sala</span>
-                    </a>
-
-                    <!-- 2. Atualizar / Editar Sala -->
-                    <a href="{% url 'servidor_editar_sala' codigo=sala.codigo %}" class="btn btn-outline-primary d-flex align-items-center justify-content-center gap-2 py-2">
-                        <i class="bi bi-pencil-square"></i>
-                        <span>Atualizar Dados da Sala</span>
-                    </a>
-
-                    <hr class="my-2 opacity-25">
-
-                    <!-- 3. Ativar / Desativar Sala (Aciona Modal) -->
-                    {% if sala.ativa %}
-                        <button type="button"
-                                class="btn btn-outline-warning text-dark d-flex align-items-center justify-content-center gap-2 py-2"
-                                data-bs-toggle="modal"
-                                data-bs-target="#modalDesativarSala">
-                            <i class="bi bi-slash-circle"></i>
-                            <span>Desativar Sala</span>
-                        </button>
-                    {% else %}
-                        <button type="button"
-                                class="btn btn-outline-success d-flex align-items-center justify-content-center gap-2 py-2"
-                                data-bs-toggle="modal"
-                                data-bs-target="#modalAtivarSala">
-                            <i class="bi bi-check-circle"></i>
-                            <span>Ativar Sala</span>
-                        </button>
-                    {% endif %}
-
-                    <!-- 4. Excluir Sala (Aciona Modal) -->
-                    <button type="button"
-                            class="btn btn-outline-danger d-flex align-items-center justify-content-center gap-2 py-2 mt-1"
-                            data-bs-toggle="modal"
-                            data-bs-target="#modalExcluirSala">
-                        <i class="bi bi-trash3"></i>
-                        <span>Excluir Sala</span>
-                    </button>
-                </div>
-            </div>
-        </div>
+      </dl>
     </div>
+  </section>
 
+  <aside class="split-aside">
+    <section class="fl-card" aria-labelledby="gerenciarSalaTitulo">
+      <header class="fl-card-header"><h2 class="fl-card-title fs-6" id="gerenciarSalaTitulo">Gerenciar sala</h2></header>
+      <div class="fl-card-body d-grid gap-2">
+        <a href="{% url 'servidor_editar_sala' codigo=sala.codigo %}" class="btn btn-secondary-custom"><i class="bi bi-pencil-square" aria-hidden="true"></i> Editar dados</a>
+        {% if sala.ativa %}
+          <button type="button" class="btn btn-secondary-custom" data-bs-toggle="modal" data-bs-target="#modalStatusSala"
+                  data-action="desativar" data-url="{% url 'servidor_desativar_sala' sala.codigo %}"
+                  data-sala-nome="{{ sala.nome }}" data-sala-local="Prédio {{ sala.predio }} • Andar {{ sala.andar }}">
+            <i class="bi bi-slash-circle" aria-hidden="true"></i> Desativar sala
+          </button>
+        {% else %}
+          <button type="button" class="btn btn-secondary-custom" data-bs-toggle="modal" data-bs-target="#modalStatusSala"
+                  data-action="ativar" data-url="{% url 'servidor_ativar_sala' sala.codigo %}"
+                  data-sala-nome="{{ sala.nome }}" data-sala-local="Prédio {{ sala.predio }} • Andar {{ sala.andar }}">
+            <i class="bi bi-check-circle" aria-hidden="true"></i> Ativar sala
+          </button>
+        {% endif %}
+        <button type="button" class="btn btn-danger-custom" data-bs-toggle="modal" data-bs-target="#modalExcluirSala"
+                data-url="{% url 'servidor_excluir_sala' sala.codigo %}"
+                data-sala-nome="{{ sala.nome }}" data-sala-local="Prédio {{ sala.predio }} • Andar {{ sala.andar }}">
+          <i class="bi bi-trash3" aria-hidden="true"></i> Excluir sala
+        </button>
+      </div>
+    </section>
+  </aside>
 </div>
 
-
-<!-- ====================================================================
-         MODAIS DE CONFIRMAÇÃO (BOOTSTRAP 5.3)
-         ==================================================================== -->
-
-    {% if sala.ativa %}
-        <!-- MODAL: DESATIVAR SALA -->
-        <div class="modal fade" id="modalDesativarSala" tabindex="-1" aria-labelledby="modalDesativarSalaLabel" aria-hidden="true">
-            <div class="modal-dialog modal-dialog-centered">
-                <div class="modal-content border-0 shadow-lg rounded-4">
-                    <div class="modal-header border-bottom-0 pb-0">
-                        <div class="d-flex align-items-center gap-2">
-                            <div class="rounded-circle bg-warning-subtle text-warning-emphasis d-flex align-items-center justify-content-center" style="width: 40px; height: 40px;">
-                                <i class="bi bi-slash-circle-fill fs-5"></i>
-                            </div>
-                            <h5 class="modal-title fw-bold text-dark" id="modalDesativarSalaLabel">Desativar Sala</h5>
-                        </div>
-                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
-                    </div>
-                    <div class="modal-body py-3 text-secondary-custom">
-                        Deseja realmente desativar a sala <strong class="text-dark">{{ sala.nome }}</strong> ({{ sala.codigo }})?
-                        <div class="alert alert-warning border-0 small mt-3 mb-0">
-                            <i class="bi bi-info-circle me-1"></i> Enquanto estiver inativa, esta sala não aparecerá como opção para novos registros de itens ou usuários.
-                        </div>
-                    </div>
-                    <div class="modal-footer border-top-0 pt-0">
-                        <button type="button" class="btn btn-secondary-custom" data-bs-dismiss="modal">Cancelar</button>
-                        <form method="POST" action="{% url 'servidor_desativar_sala' sala.codigo %}" class="m-0">
-                            {% csrf_token %}
-                            <button type="submit" class="btn btn-warning fw-semibold text-dark">
-                                <i class="bi bi-slash-circle me-1"></i> Confirmar Desativação
-                            </button>
-                        </form>
-                    </div>
-                </div>
-            </div>
-        </div>
-    {% else %}
-        <!-- MODAL: ATIVAR SALA -->
-        <div class="modal fade" id="modalAtivarSala" tabindex="-1" aria-labelledby="modalAtivarSalaLabel" aria-hidden="true">
-            <div class="modal-dialog modal-dialog-centered">
-                <div class="modal-content border-0 shadow-lg rounded-4">
-                    <div class="modal-header border-bottom-0 pb-0">
-                        <div class="d-flex align-items-center gap-2">
-                            <div class="rounded-circle bg-success-subtle text-success d-flex align-items-center justify-content-center" style="width: 40px; height: 40px;">
-                                <i class="bi bi-check-circle-fill fs-5"></i>
-                            </div>
-                            <h5 class="modal-title fw-bold text-dark" id="modalAtivarSalaLabel">Reativar Sala</h5>
-                        </div>
-                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
-                    </div>
-                    <div class="modal-body py-3 text-secondary-custom">
-                        Deseja reativar a sala <strong class="text-dark">{{ sala.nome }}</strong> ({{ sala.codigo }})? Ela voltará a ficar disponível para operação na unidade.
-                    </div>
-                    <div class="modal-footer border-top-0 pt-0">
-                        <button type="button" class="btn btn-secondary-custom" data-bs-dismiss="modal">Cancelar</button>
-                        <form method="POST" action="{% url 'servidor_ativar_sala' sala.codigo %}" class="m-0">
-                            {% csrf_token %}
-                            <button type="submit" class="btn btn-success fw-semibold">
-                                <i class="bi bi-check-circle me-1"></i> Confirmar Ativação
-                            </button>
-                        </form>
-                    </div>
-                </div>
-            </div>
-        </div>
-    {% endif %}
-
-    <!-- MODAL: EXCLUIR SALA -->
-    <div class="modal fade" id="modalExcluirSala" tabindex="-1" aria-labelledby="modalExcluirSalaLabel" aria-hidden="true">
-        <div class="modal-dialog modal-dialog-centered">
-            <div class="modal-content border-0 shadow-lg rounded-4">
-                <div class="modal-header border-bottom-0 pb-0">
-                    <div class="d-flex align-items-center gap-2">
-                        <div class="rounded-circle bg-danger-subtle text-danger d-flex align-items-center justify-content-center" style="width: 40px; height: 40px;">
-                            <i class="bi bi-exclamation-triangle-fill fs-5"></i>
-                        </div>
-                        <h5 class="modal-title fw-bold text-dark" id="modalExcluirSalaLabel">Excluir Sala Permanentemente</h5>
-                    </div>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
-                </div>
-                <div class="modal-body py-3 text-secondary-custom">
-                    Você está prestes a excluir permanentemente a sala <strong class="text-dark">{{ sala.nome }}</strong> ({{ sala.codigo }}).
-                    <div class="alert alert-danger border-0 small mt-3 mb-0">
-                        <strong>Atenção:</strong> Esta ação não poderá ser desfeita. Itens vinculados a esta sala terão o local desassociado.
-                    </div>
-                </div>
-                <div class="modal-footer border-top-0 pt-0">
-                    <button type="button" class="btn btn-secondary-custom" data-bs-dismiss="modal">Cancelar</button>
-                    <form method="POST" action="{% url 'servidor_excluir_sala' sala.codigo %}" class="m-0">
-                        {% csrf_token %}
-                        <button type="submit" class="btn btn-danger fw-semibold">
-                            <i class="bi bi-trash3 me-1"></i> Sim, Excluir Sala
-                        </button>
-                    </form>
-                </div>
-            </div>
-        </div>
-    </div>
+{% include "partials/_modal_status_sala.html" %}
+{% include "partials/_modal_excluir_sala.html" %}
 {% endblock %}

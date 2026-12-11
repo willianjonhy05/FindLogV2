@@ -1,474 +1,202 @@
 {% extends "usuario/base.html" %}
-{% load static %}
+{% comment %}
+  Detalhe de uma reivindicação do usuário: status, linha de progresso,
+  instruções de retirada, resposta da equipe, justificativa e item.
+  Cópia de protocolo/código via app.js ([data-copy-text]).
+  Status: 1 Pendente · 2 Em análise · 3 Aprovada · 4 Rejeitada · 5 Concluída · 6 Cancelada
+{% endcomment %}
 
 {% block title %}Reivindicação #{{ reivindicacao.protocolo }}{% endblock %}
-
-{% block css %}
-  <link rel="stylesheet" href="{% static 'css/usuario_detalhar_reivindicacao.css' %}">
-{% endblock %}
+{% block page_id %}detalhe-reivindicacao{% endblock %}
 
 {% block conteudo %}
-  {% with inst_nome=instituicao_nome|default:instituicao.nome|default:"Minha instituição" %}
-  <div class="usr-det-page">
+{% with inst_nome=instituicao_nome|default:instituicao.nome|default:"Minha instituição" st=reivindicacao.status %}
 
-    <!-- ==================================================================
-         BARRA SUPERIOR DE NAVEGAÇÃO E AÇÕES
-         ================================================================== -->
-    <div class="usr-det-topbar">
-      <a href="{% url 'minhas_reivindicacoes' %}" class="usr-det-back">
-        <i class="bi bi-arrow-left" aria-hidden="true"></i>
-        <span>Voltar para minhas reivindicações</span>
-      </a>
-
-      <div class="usr-det-topbar-actions">
-        <button type="button"
-                class="usr-det-btn usr-det-btn-copy"
-                data-det-copy="{{ reivindicacao.protocolo }}"
-                data-det-copy-label="Protocolo #{{ reivindicacao.protocolo }}">
-          <i class="bi bi-clipboard" aria-hidden="true"></i>
-          <span>Copiar protocolo</span>
-        </button>
-
-        {% if pode_cancelar %}
-          <button type="button"
-                  class="usr-det-btn usr-det-btn-cancel"
-                  data-bs-toggle="modal"
-                  data-bs-target="#cancelarReivindicacaoModal">
-            <i class="bi bi-x-circle" aria-hidden="true"></i>
-            <span>Cancelar reivindicação</span>
-          </button>
-        {% endif %}
-      </div>
-    </div>
-
-    <!-- ==================================================================
-         CABEÇALHO DO PROTOCOLO & LINHA DO TEMPO DO STATUS
-         ================================================================== -->
-    <section class="usr-det-card usr-det-hero" aria-label="Status e linha do tempo da reivindicação">
-      <div class="usr-det-hero-head">
-        <div>
-          <span class="usr-det-kicker">Protocolo da solicitação</span>
-          <h1 class="usr-det-protocol">#{{ reivindicacao.protocolo }}</h1>
-          <p class="usr-det-opened">
-            <span>
-              <i class="bi bi-clock" aria-hidden="true"></i>
-              Aberta em {{ reivindicacao.data|date:"d/m/Y \à\s H:i" }}
-            </span>
-            <span>
-              <i class="bi bi-building" aria-hidden="true"></i>
-              {{ inst_nome }}
-            </span>
-          </p>
-        </div>
-
-        {% if reivindicacao.status == 1 %}
-          <span class="usr-det-status usr-det-st-pending">
-            <i class="bi bi-clock-history" aria-hidden="true"></i>
-            <span>{{ reivindicacao.get_status_display }}</span>
-          </span>
-        {% elif reivindicacao.status == 2 %}
-          <span class="usr-det-status usr-det-st-review">
-            <i class="bi bi-search" aria-hidden="true"></i>
-            <span>{{ reivindicacao.get_status_display }}</span>
-          </span>
-        {% elif reivindicacao.status == 3 %}
-          <span class="usr-det-status usr-det-st-approved">
-            <i class="bi bi-check-circle-fill" aria-hidden="true"></i>
-            <span>{{ reivindicacao.get_status_display }}</span>
-          </span>
-        {% elif reivindicacao.status == 4 %}
-          <span class="usr-det-status usr-det-st-rejected">
-            <i class="bi bi-x-circle-fill" aria-hidden="true"></i>
-            <span>{{ reivindicacao.get_status_display }}</span>
-          </span>
-        {% elif reivindicacao.status == 5 %}
-          <span class="usr-det-status usr-det-st-completed">
-            <i class="bi bi-patch-check-fill" aria-hidden="true"></i>
-            <span>{{ reivindicacao.get_status_display }}</span>
-          </span>
-        {% else %}
-          <span class="usr-det-status usr-det-st-canceled">
-            <i class="bi bi-slash-circle" aria-hidden="true"></i>
-            <span>{{ reivindicacao.get_status_display }}</span>
-          </span>
-        {% endif %}
-      </div>
-
-      <!-- Linha do tempo / Stepper -->
-      <ol class="usr-det-stepper" aria-label="Etapas da reivindicação">
-        <!-- Etapa 1: Solicitada -->
-        <li class="usr-det-step usr-det-step-done">
-          <span class="usr-det-step-marker" aria-hidden="true">
-            <i class="bi bi-check-lg"></i>
-          </span>
-          <div class="usr-det-step-text">
-            <strong>Solicitada</strong>
-            <small>{{ reivindicacao.data|date:"d/m/Y H:i" }}</small>
-          </div>
-        </li>
-
-        <!-- Etapa 2: Em análise -->
-        <li class="usr-det-step
-          {% if reivindicacao.status == 2 %}usr-det-step-active
-          {% elif reivindicacao.status == 3 or reivindicacao.status == 4 or reivindicacao.status == 5 %}usr-det-step-done
-          {% elif reivindicacao.status == 6 %}usr-det-step-muted
-          {% else %}usr-det-step-upcoming{% endif %}">
-          <span class="usr-det-step-marker" aria-hidden="true">
-            {% if reivindicacao.status == 3 or reivindicacao.status == 4 or reivindicacao.status == 5 %}
-              <i class="bi bi-check-lg"></i>
-            {% elif reivindicacao.status == 2 %}
-              <i class="bi bi-search"></i>
-            {% elif reivindicacao.status == 6 %}
-              <i class="bi bi-dash"></i>
-            {% else %}
-              <span>2</span>
-            {% endif %}
-          </span>
-          <div class="usr-det-step-text">
-            <strong>Em análise</strong>
-            <small>
-              {% if reivindicacao.status == 1 %}Aguardando triagem
-              {% elif reivindicacao.status == 2 %}Em avaliação pela equipe
-              {% elif reivindicacao.status == 6 %}Interrompida
-              {% else %}Avaliada pela equipe{% endif %}
-            </small>
-          </div>
-        </li>
-
-        <!-- Etapa 3: Parecer -->
-        <li class="usr-det-step
-          {% if reivindicacao.status == 3 %}usr-det-step-active usr-det-step-success
-          {% elif reivindicacao.status == 5 %}usr-det-step-done usr-det-step-success
-          {% elif reivindicacao.status == 4 %}usr-det-step-danger
-          {% elif reivindicacao.status == 6 %}usr-det-step-canceled
-          {% else %}usr-det-step-upcoming{% endif %}">
-          <span class="usr-det-step-marker" aria-hidden="true">
-            {% if reivindicacao.status == 3 or reivindicacao.status == 5 %}
-              <i class="bi bi-check-lg"></i>
-            {% elif reivindicacao.status == 4 %}
-              <i class="bi bi-x-lg"></i>
-            {% elif reivindicacao.status == 6 %}
-              <i class="bi bi-slash-circle"></i>
-            {% else %}
-              <span>3</span>
-            {% endif %}
-          </span>
-          <div class="usr-det-step-text">
-            <strong>
-              {% if reivindicacao.status == 3 or reivindicacao.status == 5 %}Aprovada
-              {% elif reivindicacao.status == 4 %}Rejeitada
-              {% elif reivindicacao.status == 6 %}Cancelada
-              {% else %}Parecer{% endif %}
-            </strong>
-            <small>
-              {% if reivindicacao.status == 3 %}Liberada para retirada
-              {% elif reivindicacao.status == 5 %}Solicitação aprovada
-              {% elif reivindicacao.status == 4 %}Não aprovada
-              {% elif reivindicacao.status == 6 %}Cancelada por você
-              {% else %}Aguardando decisão{% endif %}
-            </small>
-          </div>
-        </li>
-
-        <!-- Etapa 4: Retirada / Concluída -->
-        <li class="usr-det-step
-          {% if reivindicacao.status == 5 %}usr-det-step-done usr-det-step-completed
-          {% elif reivindicacao.status == 4 or reivindicacao.status == 6 %}usr-det-step-muted
-          {% else %}usr-det-step-upcoming{% endif %}">
-          <span class="usr-det-step-marker" aria-hidden="true">
-            {% if reivindicacao.status == 5 %}
-              <i class="bi bi-patch-check-fill"></i>
-            {% elif reivindicacao.status == 4 or reivindicacao.status == 6 %}
-              <i class="bi bi-dash"></i>
-            {% else %}
-              <span>4</span>
-            {% endif %}
-          </span>
-          <div class="usr-det-step-text">
-            <strong>Retirada / Concluída</strong>
-            <small>
-              {% if reivindicacao.status == 5 %}
-                {% if reivindicacao.data_devolucao %}
-                  {{ reivindicacao.data_devolucao|date:"d/m/Y H:i" }}
-                {% else %}
-                  Devolução finalizada
-                {% endif %}
-              {% elif reivindicacao.status == 3 %}
-                Pronta para retirada
-              {% elif reivindicacao.status == 4 or reivindicacao.status == 6 %}
-                Encerrada
-              {% else %}
-                Pendente
-              {% endif %}
-            </small>
-          </div>
-        </li>
-      </ol>
-    </section>
-
-    <!-- ==================================================================
-         RETORNO / INSTRUÇÕES DA INSTITUIÇÃO (CONDICIONAL)
-         ================================================================== -->
-    {% if reivindicacao.status == 3 or reivindicacao.local_devolucao %}
-      <section class="usr-det-callout usr-det-callout-pickup" aria-label="Instruções para retirada">
-        <div class="usr-det-callout-icon" aria-hidden="true">
-          <i class="bi bi-box-seam-fill"></i>
-        </div>
-        <div class="usr-det-callout-body">
-          <h2 class="usr-det-callout-title">
-            {% if reivindicacao.status == 5 %}
-              Devolução registrada
-            {% else %}
-              Retirada autorizada
-            {% endif %}
-          </h2>
-
-          <p class="usr-det-callout-text">
-            <strong>Local de retirada:</strong>
-            {% if reivindicacao.local_devolucao %}
-              {{ reivindicacao.local_devolucao.nome }}
-            {% else %}
-              Setor de Achados e Perdidos da instituição
-            {% endif %}
-          </p>
-
-          {% if reivindicacao.data_devolucao %}
-            <p class="usr-det-callout-text">
-              <strong>Data da devolução:</strong> {{ reivindicacao.data_devolucao|date:"d/m/Y \à\s H:i" }}
-            </p>
-          {% endif %}
-
-          {% if reivindicacao.status == 3 %}
-            <p class="usr-det-callout-note">
-              <i class="bi bi-person-vcard" aria-hidden="true"></i>
-              <span>
-                Compareça ao local informado levando um <strong>documento oficial com foto</strong>
-                e informe o protocolo <strong>#{{ reivindicacao.protocolo }}</strong>.
-              </span>
-            </p>
-          {% endif %}
-        </div>
-      </section>
-    {% endif %}
-
-    {% if reivindicacao.resposta_admin %}
-      <section class="usr-det-card usr-det-reply-card" aria-labelledby="detReplyTitle">
-        <div class="usr-det-card-head">
-          <h2 class="usr-det-card-title" id="detReplyTitle">
-            <i class="bi bi-chat-left-text-fill" aria-hidden="true"></i>
-            <span>Resposta da equipe</span>
-          </h2>
-
-          {% if reivindicacao.responsavel_admin %}
-            <span class="usr-det-responder">
-              <i class="bi bi-person-check" aria-hidden="true"></i>
-              <span>
-                {{ reivindicacao.responsavel_admin.nome|default:reivindicacao.responsavel_admin.get_full_name|default:reivindicacao.responsavel_admin.username }}
-              </span>
-            </span>
-          {% endif %}
-        </div>
-
-        <div class="usr-det-card-body">
-          <p class="usr-det-prose">{{ reivindicacao.resposta_admin|linebreaksbr }}</p>
-        </div>
-      </section>
-    {% endif %}
-
-    <!-- ==================================================================
-         GRID PRINCIPAL: JUSTIFICATIVA + ITEM REIVINDICADO
-         ================================================================== -->
-    <div class="usr-det-grid">
-
-      <!-- Justificativa enviada pelo usuário -->
-      <section class="usr-det-card" aria-labelledby="detPedidoTitle">
-        <div class="usr-det-card-head">
-          <h2 class="usr-det-card-title" id="detPedidoTitle">
-            <i class="bi bi-file-earmark-text" aria-hidden="true"></i>
-            <span>Sua justificativa</span>
-          </h2>
-        </div>
-
-        <div class="usr-det-card-body">
-          <p class="usr-det-prose">
-            {% if reivindicacao.pedido %}
-              {{ reivindicacao.pedido|linebreaksbr }}
-            {% else %}
-              Nenhuma justificativa informada.
-            {% endif %}
-          </p>
-
-          {% if reivindicacao.anexos %}
-            <div class="usr-det-attachment-box">
-              <div class="usr-det-attachment-info">
-                <span class="usr-det-attachment-icon" aria-hidden="true">
-                  <i class="bi bi-paperclip"></i>
-                </span>
-                <div class="usr-det-attachment-meta">
-                  <span class="usr-det-attachment-label">Comprovante anexado</span>
-                  <span class="usr-det-attachment-name">{{ reivindicacao.anexos.name|default:"Arquivo anexo" }}</span>
-                </div>
-              </div>
-
-              <a href="{{ reivindicacao.anexos.url }}"
-                 target="_blank"
-                 rel="noopener noreferrer"
-                 class="usr-det-btn usr-det-btn-attachment">
-                <i class="bi bi-file-earmark-arrow-down" aria-hidden="true"></i>
-                <span>Visualizar / Baixar</span>
-              </a>
-            </div>
-          {% endif %}
-        </div>
-      </section>
-
-      <!-- Resumo do item reivindicado -->
-      <section class="usr-det-card" aria-labelledby="detItemTitle">
-        <div class="usr-det-card-head">
-          <h2 class="usr-det-card-title" id="detItemTitle">
-            <i class="bi bi-box2" aria-hidden="true"></i>
-            <span>Item reivindicado</span>
-          </h2>
-
-          {% if reivindicacao.item.codigo %}
-            <button type="button"
-                    class="usr-det-code-copy"
-                    data-det-copy="{{ reivindicacao.item.codigo }}"
-                    data-det-copy-label="Código #{{ reivindicacao.item.codigo }}"
-                    title="Copiar código do item"
-                    aria-label="Copiar código #{{ reivindicacao.item.codigo }}">
-              <span>#{{ reivindicacao.item.codigo }}</span>
-              <i class="bi bi-clipboard" aria-hidden="true"></i>
-            </button>
-          {% endif %}
-        </div>
-
-        <div class="usr-det-card-body usr-det-item-box">
-          <div class="usr-det-item-media">
-            <div class="usr-det-item-placeholder" aria-hidden="true">
-              <i class="bi bi-image"></i>
-              <span>Sem foto do item</span>
-            </div>
-            {% if reivindicacao.item.foto %}
-              <img src="{{ reivindicacao.item.foto.url }}"
-                   alt="Foto de {{ reivindicacao.item.nome|default:'item reivindicado' }}"
-                   loading="lazy"
-                   decoding="async"
-                   onerror="this.classList.add('usr-det-hidden');">
-            {% endif %}
-          </div>
-
-          <div class="usr-det-item-content">
-            {% if reivindicacao.item.categoria %}
-              <span class="usr-det-item-cat">
-                <i class="bi bi-tag-fill" aria-hidden="true"></i>
-                <span>{{ reivindicacao.item.categoria.nome }}</span>
-              </span>
-            {% endif %}
-
-            <h3 class="usr-det-item-name">{{ reivindicacao.item.nome|default:"Item sem identificação" }}</h3>
-
-            {% if reivindicacao.item.descricao %}
-              <p class="usr-det-item-desc">{{ reivindicacao.item.descricao }}</p>
-            {% endif %}
-
-            <div class="usr-det-facts">
-              {% if reivindicacao.item.local %}
-                <span class="usr-det-fact">
-                  <i class="bi bi-geo-alt-fill" aria-hidden="true"></i>
-                  <span>Encontrado em: <strong>{{ reivindicacao.item.local.nome }}</strong></span>
-                </span>
-              {% endif %}
-
-              {% if reivindicacao.item.cor %}
-                <span class="usr-det-fact">
-                  <i class="bi bi-palette" aria-hidden="true"></i>
-                  <span>Cor: <strong>{{ reivindicacao.item.cor }}</strong></span>
-                </span>
-              {% endif %}
-
-              {% if reivindicacao.item.marca_ou_modelo %}
-                <span class="usr-det-fact">
-                  <i class="bi bi-upc-scan" aria-hidden="true"></i>
-                  <span>Marca/Modelo: <strong>{{ reivindicacao.item.marca_ou_modelo }}</strong></span>
-                </span>
-              {% endif %}
-            </div>
-          </div>
-        </div>
-      </section>
-
-    </div>
-
-    <!-- ==================================================================
-         MODAL DE CONFIRMAÇÃO DE CANCELAMENTO (APENAS SE PODE CANCELAR)
-         ================================================================== -->
-    {% if pode_cancelar %}
-      <div class="modal fade"
-           id="cancelarReivindicacaoModal"
-           tabindex="-1"
-           aria-labelledby="cancelarDetalheTitle"
-           aria-hidden="true">
-        <div class="modal-dialog modal-dialog-centered">
-          <div class="modal-content usr-det-modal">
-            <div class="modal-header">
-              <h2 class="modal-title" id="cancelarDetalheTitle">
-                <i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i>
-                <span>Cancelar reivindicação</span>
-              </h2>
-              <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
-            </div>
-
-            <form method="post"
-                  id="formCancelarDetalhe"
-                  action="{% url 'usuario_cancelar_reivindicacao' reivindicacao.protocolo %}">
-              {% csrf_token %}
-              <input type="hidden" name="next" value="{{ request.get_full_path }}">
-
-              <div class="modal-body">
-                <p class="usr-det-cancel-warning">
-                  Tem certeza que deseja cancelar esta solicitação?
-                  <strong>Esta ação não poderá ser desfeita.</strong>
-                </p>
-
-                <div class="usr-det-cancel-target">
-                  <div class="usr-det-cancel-target-row">
-                    <span class="usr-det-cancel-proto">#{{ reivindicacao.protocolo }}</span>
-                    {% if reivindicacao.item.codigo %}
-                      <span class="usr-det-cancel-code">#{{ reivindicacao.item.codigo }}</span>
-                    {% endif %}
-                  </div>
-                  <strong class="usr-det-cancel-item">
-                    {{ reivindicacao.item.nome|default:"Item sem identificação" }}
-                  </strong>
-                </div>
-              </div>
-
-              <div class="modal-footer">
-                <button type="button" class="usr-det-btn usr-det-btn-back-modal" data-bs-dismiss="modal">
-                  Voltar
-                </button>
-                <button type="submit" class="btn btn-danger usr-det-btn-confirm-cancel" id="btnCancelarDetalhe">
-                  <span class="usr-det-btn-label">
-                    <i class="bi bi-x-circle" aria-hidden="true"></i>
-                    <span>Sim, cancelar reivindicação</span>
-                  </span>
-                  <span class="usr-det-btn-loading usr-det-hidden" aria-hidden="true">
-                    <span class="spinner-border spinner-border-sm" role="status"></span>
-                    <span>Cancelando...</span>
-                  </span>
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      </div>
-    {% endif %}
-
+<header class="fl-page-header">
+  <div>
+    <ol class="fl-breadcrumb">
+      <li><a href="{% url 'minhas_reivindicacoes' %}">Minhas reivindicações</a></li>
+      <li aria-current="page">#{{ reivindicacao.protocolo }}</li>
+    </ol>
+    <h1 class="fl-page-title d-flex flex-wrap align-items-center gap-2">
+      <span class="font-mono">#{{ reivindicacao.protocolo }}</span>
+      {% include "partials/_status_reivindicacao.html" with reiv=reivindicacao %}
+    </h1>
+    <p class="fl-page-subtitle">
+      <i class="bi bi-clock" aria-hidden="true"></i> Aberta em {{ reivindicacao.data|date:"d/m/Y \à\s H:i" }}
+      · <i class="bi bi-building" aria-hidden="true"></i> {{ inst_nome }}
+    </p>
   </div>
-  {% endwith %}
-{% endblock %}
+  <div class="fl-page-actions">
+    <button type="button" class="btn btn-secondary-custom" data-copy-text="{{ reivindicacao.protocolo }}">
+      <i class="bi bi-clipboard" aria-hidden="true"></i> Copiar protocolo
+    </button>
+    {% if pode_cancelar %}
+      <button type="button" class="btn btn-danger-custom" data-bs-toggle="modal" data-bs-target="#cancelarReivindicacaoModal">
+        <i class="bi bi-x-circle" aria-hidden="true"></i> Cancelar
+      </button>
+    {% endif %}
+  </div>
+</header>
 
-{% block js %}
-  <script src="{% static 'js/usuario_detalhar_reivindicacao.js' %}"></script>
+{# ---------- Progresso ---------- #}
+<section class="fl-card fl-card-body mb-4" aria-label="Etapas da reivindicação">
+  <ol class="progress-steps">
+    <li class="is-done">
+      <span class="progress-steps-marker" aria-hidden="true"><i class="bi bi-check-lg"></i></span>
+      <div><strong>Solicitada</strong><small>{{ reivindicacao.data|date:"d/m/Y H:i" }}</small></div>
+    </li>
+
+    <li class="{% if st == 2 %}is-current{% elif st == 3 or st == 4 or st == 5 %}is-done{% elif st == 6 %}is-muted{% endif %}">
+      <span class="progress-steps-marker" aria-hidden="true">
+        {% if st == 3 or st == 4 or st == 5 %}<i class="bi bi-check-lg"></i>{% elif st == 2 %}<i class="bi bi-search"></i>{% elif st == 6 %}<i class="bi bi-dash"></i>{% else %}2{% endif %}
+      </span>
+      <div><strong>Em análise</strong>
+        <small>{% if st == 1 %}Aguardando triagem{% elif st == 2 %}Em avaliação pela equipe{% elif st == 6 %}Interrompida{% else %}Avaliada pela equipe{% endif %}</small>
+      </div>
+    </li>
+
+    <li class="{% if st == 3 %}is-current is-success{% elif st == 5 %}is-done{% elif st == 4 %}is-danger{% elif st == 6 %}is-muted{% endif %}">
+      <span class="progress-steps-marker" aria-hidden="true">
+        {% if st == 3 or st == 5 %}<i class="bi bi-check-lg"></i>{% elif st == 4 %}<i class="bi bi-x-lg"></i>{% elif st == 6 %}<i class="bi bi-slash-circle"></i>{% else %}3{% endif %}
+      </span>
+      <div>
+        <strong>{% if st == 3 or st == 5 %}Aprovada{% elif st == 4 %}Rejeitada{% elif st == 6 %}Cancelada{% else %}Parecer{% endif %}</strong>
+        <small>{% if st == 3 %}Liberada para retirada{% elif st == 5 %}Solicitação aprovada{% elif st == 4 %}Não aprovada{% elif st == 6 %}Cancelada por você{% else %}Aguardando decisão{% endif %}</small>
+      </div>
+    </li>
+
+    <li class="{% if st == 5 %}is-done{% elif st == 4 or st == 6 %}is-muted{% endif %}">
+      <span class="progress-steps-marker" aria-hidden="true">
+        {% if st == 5 %}<i class="bi bi-patch-check-fill"></i>{% elif st == 4 or st == 6 %}<i class="bi bi-dash"></i>{% else %}4{% endif %}
+      </span>
+      <div><strong>Retirada</strong>
+        <small>{% if st == 5 %}{% if reivindicacao.data_devolucao %}{{ reivindicacao.data_devolucao|date:"d/m/Y H:i" }}{% else %}Devolução finalizada{% endif %}{% elif st == 3 %}Pronta para retirada{% elif st == 4 or st == 6 %}Encerrada{% else %}Pendente{% endif %}</small>
+      </div>
+    </li>
+  </ol>
+</section>
+
+{# ---------- Retirada ---------- #}
+{% if st == 3 or reivindicacao.local_devolucao %}
+  <section class="info-callout mb-4" aria-label="Instruções para retirada">
+    <i class="bi bi-box-seam-fill info-callout-icon" aria-hidden="true"></i>
+    <div>
+      <h2 class="info-callout-title fs-6">{% if st == 5 %}Devolução registrada{% else %}Retirada autorizada{% endif %}</h2>
+      <p><strong>Local de retirada:</strong> {% if reivindicacao.local_devolucao %}{{ reivindicacao.local_devolucao.nome }}{% else %}Setor de Achados e Perdidos da instituição{% endif %}</p>
+      {% if reivindicacao.data_devolucao %}<p><strong>Data da devolução:</strong> {{ reivindicacao.data_devolucao|date:"d/m/Y \à\s H:i" }}</p>{% endif %}
+      {% if st == 3 %}
+        <p class="mb-0"><i class="bi bi-person-vcard" aria-hidden="true"></i> Compareça ao local levando um <strong>documento oficial com foto</strong> e informe o protocolo <strong>#{{ reivindicacao.protocolo }}</strong>.</p>
+      {% endif %}
+    </div>
+  </section>
+{% endif %}
+
+{# ---------- Resposta da equipe ---------- #}
+{% if reivindicacao.resposta_admin %}
+  <section class="fl-card mb-4" aria-labelledby="detReplyTitle">
+    <header class="fl-card-header">
+      <h2 class="fl-card-title" id="detReplyTitle"><i class="bi bi-chat-left-text me-2" aria-hidden="true"></i>Resposta da equipe</h2>
+      {% if reivindicacao.responsavel_admin %}
+        <span class="small text-subtle"><i class="bi bi-person-check" aria-hidden="true"></i>
+          {{ reivindicacao.responsavel_admin.nome|default:reivindicacao.responsavel_admin.get_full_name|default:reivindicacao.responsavel_admin.username }}
+        </span>
+      {% endif %}
+    </header>
+    <div class="fl-card-body"><p class="claim-text mb-0">{{ reivindicacao.resposta_admin|linebreaksbr }}</p></div>
+  </section>
+{% endif %}
+
+<div class="row g-4">
+  {# ---------- Justificativa ---------- #}
+  <div class="col-lg-7">
+    <section class="fl-card h-100" aria-labelledby="detPedidoTitle">
+      <header class="fl-card-header">
+        <h2 class="fl-card-title" id="detPedidoTitle"><i class="bi bi-file-earmark-text me-2" aria-hidden="true"></i>Sua justificativa</h2>
+      </header>
+      <div class="fl-card-body fl-stack">
+        <p class="claim-text mb-0">{% if reivindicacao.pedido %}{{ reivindicacao.pedido|linebreaksbr }}{% else %}Nenhuma justificativa informada.{% endif %}</p>
+        {% if reivindicacao.anexos %}
+          <div class="upload-file">
+            <span class="claim-thumb"><i class="bi bi-paperclip" aria-hidden="true"></i></span>
+            <div class="min-w-0 flex-grow-1">
+              <span class="small text-subtle d-block">Comprovante anexado</span>
+              <strong class="d-block fl-truncate">{{ reivindicacao.anexos.name|default:"Arquivo anexo" }}</strong>
+            </div>
+            <a href="{{ reivindicacao.anexos.url }}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary-custom btn-sm">
+              <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i> Abrir
+            </a>
+          </div>
+        {% endif %}
+      </div>
+    </section>
+  </div>
+
+  {# ---------- Item ---------- #}
+  <div class="col-lg-5">
+    <article class="item-card h-100" aria-labelledby="detItemTitle">
+      <div class="item-card-media">
+        {% if reivindicacao.item.contem_dados_sensiveis %}
+          <div class="item-card-lgpd">
+            <i class="bi bi-shield-lock-fill" aria-hidden="true"></i>
+            <strong>Documento / Cartão Protegido (LGPD)</strong>
+            <span>Foto ocultada para proteção de dados</span>
+          </div>
+        {% elif reivindicacao.item.foto %}
+          <img src="{{ reivindicacao.item.foto.url }}" alt="Foto de {{ reivindicacao.item.nome|default:'item reivindicado' }}" loading="lazy" decoding="async">
+        {% else %}
+          <div class="item-card-nophoto"><i class="bi bi-image" aria-hidden="true"></i><span>Sem foto do item</span></div>
+        {% endif %}
+      </div>
+      <div class="item-card-body">
+        <div class="item-card-top">
+          {% if reivindicacao.item.categoria %}<span class="item-card-cat"><i class="bi bi-tag" aria-hidden="true"></i> {{ reivindicacao.item.categoria.nome }}</span>{% endif %}
+          {% if reivindicacao.item.codigo %}
+            <button type="button" class="item-card-code btn-link-plain" data-copy-text="{{ reivindicacao.item.codigo }}"
+                    aria-label="Copiar código #{{ reivindicacao.item.codigo }}" title="Copiar código">#{{ reivindicacao.item.codigo }} <i class="bi bi-clipboard" aria-hidden="true"></i></button>
+          {% endif %}
+        </div>
+        <h2 class="item-card-title" id="detItemTitle">{{ reivindicacao.item.nome|default:"Item sem identificação" }}</h2>
+        {% if reivindicacao.item.descricao %}<p class="item-card-desc">{{ reivindicacao.item.descricao }}</p>{% endif %}
+        <ul class="item-card-meta">
+          {% if reivindicacao.item.local %}<li><i class="bi bi-geo-alt" aria-hidden="true"></i> Encontrado em {{ reivindicacao.item.local.nome }}</li>{% endif %}
+          {% if reivindicacao.item.cor %}<li><i class="bi bi-palette" aria-hidden="true"></i> {{ reivindicacao.item.cor }}</li>{% endif %}
+          {% if reivindicacao.item.marca_ou_modelo %}<li><i class="bi bi-upc-scan" aria-hidden="true"></i> {{ reivindicacao.item.marca_ou_modelo }}</li>{% endif %}
+        </ul>
+      </div>
+    </article>
+  </div>
+</div>
+
+{% if pode_cancelar %}
+<div class="modal fade" id="cancelarReivindicacaoModal" tabindex="-1" aria-labelledby="cancelarDetalheTitle" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 class="modal-title fs-5" id="cancelarDetalheTitle"><i class="bi bi-exclamation-triangle text-danger" aria-hidden="true"></i> Cancelar reivindicação</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+      </div>
+      <form method="post" id="formCancelarDetalhe" action="{% url 'usuario_cancelar_reivindicacao' reivindicacao.protocolo %}">
+        {% csrf_token %}
+        <input type="hidden" name="next" value="{{ request.get_full_path }}">
+        <div class="modal-body">
+          <p>Tem certeza de que deseja cancelar esta solicitação? <strong>Esta ação não poderá ser desfeita.</strong></p>
+          <div class="bg-surface-muted rounded-3 p-3">
+            <div class="fl-cluster mb-1">
+              <span class="font-mono fw-semibold">#{{ reivindicacao.protocolo }}</span>
+              {% if reivindicacao.item.codigo %}<span class="item-card-code">#{{ reivindicacao.item.codigo }}</span>{% endif %}
+            </div>
+            <strong>{{ reivindicacao.item.nome|default:"Item sem identificação" }}</strong>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary-custom" data-bs-dismiss="modal">Voltar</button>
+          <button type="submit" class="btn btn-danger" id="btnCancelarDetalhe"><i class="bi bi-x-circle" aria-hidden="true"></i> Sim, cancelar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endif %}
+{% endwith %}
 {% endblock %}

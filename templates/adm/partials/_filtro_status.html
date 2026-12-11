@@ -1,0 +1,16 @@
+{% comment %}
+  Filtro de status (GET status) que preserva a busca (q). Envia ao mudar
+  (app.js: data-autosubmit); botão visível sem JavaScript.
+  Parâmetros: url · q · status_filtro · status_choices
+{% endcomment %}
+<form method="GET" action="{{ url }}" class="d-flex align-items-center gap-2" data-no-loading>
+  {% if q %}<input type="hidden" name="q" value="{{ q }}">{% endif %}
+  <label for="filtro_status" class="small fw-semibold text-nowrap mb-0">Status</label>
+  <select id="filtro_status" name="status" class="form-select form-select-sm" data-autosubmit>
+    <option value="">Todos</option>
+    {% for valor, rotulo in status_choices %}
+      <option value="{{ valor }}" {% if status_filtro|stringformat:"s" == valor|stringformat:"s" %}selected{% endif %}>{{ rotulo }}</option>
+    {% endfor %}
+  </select>
+  <noscript><button type="submit" class="btn btn-secondary-custom btn-sm">Filtrar</button></noscript>
+</form>

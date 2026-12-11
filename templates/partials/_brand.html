@@ -1,0 +1,13 @@
+{% comment %}
+  Marca FindLog (ícone + logotipo tipográfico).
+  Parâmetros: brand_url (destino do link), brand_role (subtítulo opcional).
+  Uso: {% url 'dashboard_admin' as brand_url %}
+       {% include "partials/_brand.html" with brand_role="Administração" %}
+{% endcomment %}
+<a href="{{ brand_url|default:'/' }}" class="fl-brand" aria-label="FindLog{% if brand_role %} — {{ brand_role }}{% endif %}, página inicial">
+  <span class="fl-brand-mark" aria-hidden="true"><i class="bi bi-search"></i></span>
+  <span class="fl-brand-text">
+    <span class="fl-brand-name">Find<span>Log</span></span>
+    {% if brand_role %}<span class="fl-brand-role">{{ brand_role }}</span>{% endif %}
+  </span>
+</a>

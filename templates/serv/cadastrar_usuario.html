@@ -1,167 +1,66 @@
 {% extends "serv/base.html" %}
-{% load static %}
+{% comment %}
+  Cadastro de membro (usuário ou servidor) pela equipe da unidade.
+  A sala só é exibida/obrigatória para o tipo Servidor (pages.js:
+  FindLog.pages["serv-cadastrar-usuario"]); máscaras de CPF/telefone: app.js.
+{% endcomment %}
 
-{% block title %}Cadastrar Membro | {{ instituicao.nome }}{% endblock %}
+{% block title %}Cadastrar membro | {{ instituicao.nome }}{% endblock %}
+{% block page_id %}serv-cadastrar-usuario{% endblock %}
 
 {% block content %}
-<div class="container-fluid px-0">
+<div class="fl-narrow">
+  <header class="fl-page-header">
+    <div>
+      <ol class="fl-breadcrumb">
+        <li><a href="{% url 'servidor_usuarios_instituicao' %}">Usuários</a></li>
+        <li aria-current="page">Novo</li>
+      </ol>
+      <h1 class="fl-page-title">Cadastrar membro</h1>
+      <p class="fl-page-subtitle">Vínculo automático com <strong>{{ request.session.instituicao_nome|default:instituicao.nome }}</strong>.</p>
+    </div>
+  </header>
 
-    <!-- ====================================================================
-         1. CABEÇALHO HERO
-         ==================================================================== -->
-    <section class="dash-hero-card mb-4">
-        <div class="row align-items-center g-3">
-            <div class="col-12 col-lg-7">
-                <div class="d-flex align-items-center gap-3">
-                    <div class="dash-hero-icon d-none d-sm-grid">
-                        <i class="bi bi-person-plus-fill"></i>
-                    </div>
-                    <div>
-                        <h1 class="dash-hero-title">Cadastrar Membro</h1>
-                        <p class="dash-hero-subtitle">
-                            Vínculo institucional automático: <strong>{{ request.session.instituicao_nome|default:instituicao.nome }}</strong>
-                        </p>
-                    </div>
-                </div>
-            </div>
+  <form method="POST" action="{% url 'servidor_cadastrar_usuario' %}" novalidate class="fl-card fl-card-body">
+    {% csrf_token %}
+    {% if form.non_field_errors %}
+      <div class="alert alert-danger" role="alert">{% for erro in form.non_field_errors %}<div>{{ erro }}</div>{% endfor %}</div>
+    {% endif %}
 
-            <div class="col-12 col-lg-5 text-start text-lg-end">
-                <div class="d-flex flex-wrap gap-2 justify-content-lg-end">
-                    <a href="{% url 'servidor_usuarios_instituicao' %}" class="dash-btn-hero btn-secondary-custom flex-fill flex-sm-grow-0">
-                        <i class="bi bi-arrow-left"></i> Listar Membros
-                    </a>
-                </div>
-            </div>
+    <section class="fl-form-section">
+      <h2 class="fl-form-section-title">Tipo de acesso e vínculo</h2>
+      <div class="row g-3">
+        <div class="col-md-6">{% include "partials/_field.html" with field=form.tipo label="Tipo de cadastro" required=True %}</div>
+        <div class="col-md-6" id="container-sala">
+          {% include "partials/_field.html" with field=form.sala label="Sala de atribuição" required=True help="Digite para buscar uma sala ativa da unidade (obrigatório para servidor)." %}
+          <datalist id="lista-salas-colega">{% for rotulo in form.opcoes_datalist_salas %}<option value="{{ rotulo }}"></option>{% endfor %}</datalist>
         </div>
+      </div>
     </section>
 
-    <!-- ====================================================================
-         2. MENSAGENS FLASH E ERROS GLOBAIS
-         ==================================================================== -->
-    {% if messages %}
-        <div class="mb-3">
-            {% for message in messages %}
-                <div class="alert alert-{% if message.tags == 'error' %}danger{% else %}{{ message.tags }}{% endif %} alert-dismissible fade show shadow-sm" role="alert">
-                    <div class="d-flex align-items-center gap-2">
-                        <i class="bi bi-info-circle-fill"></i>
-                        <span>{{ message }}</span>
-                    </div>
-                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-                </div>
-            {% endfor %}
-        </div>
-    {% endif %}
+    <section class="fl-form-section">
+      <h2 class="fl-form-section-title">Dados cadastrais</h2>
+      <div class="row g-3">
+        <div class="col-md-6">{% include "partials/_field.html" with field=form.nome label="Nome completo" required=True %}</div>
+        <div class="col-md-6">{% include "partials/_field.html" with field=form.username label="Nome de usuário (login)" required=True %}</div>
+        <div class="col-md-4">{% include "partials/_field.html" with field=form.cpf label="CPF" required=True %}</div>
+        <div class="col-md-4">{% include "partials/_field.html" with field=form.email label="E-mail" required=True %}</div>
+        <div class="col-md-4">{% include "partials/_field.html" with field=form.telefone label="Telefone / WhatsApp" %}</div>
+      </div>
+    </section>
 
-    {% if form.non_field_errors %}
-        <div class="alert alert-danger alert-dismissible fade show shadow-sm mb-3" role="alert">
-            {% for erro in form.non_field_errors %}
-                <div><i class="bi bi-exclamation-triangle-fill me-2"></i>{{ erro }}</div>
-            {% endfor %}
-            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-        </div>
-    {% endif %}
+    <section class="fl-form-section">
+      <h2 class="fl-form-section-title">Senha inicial</h2>
+      <div class="row g-3">
+        <div class="col-md-6">{% include "partials/_field.html" with field=form.senha label="Senha inicial" required=True %}</div>
+        <div class="col-md-6">{% include "partials/_field.html" with field=form.confirmar_senha label="Confirmar senha" required=True %}</div>
+      </div>
+    </section>
 
-    <!-- ====================================================================
-         3. FORMULÁRIO DE CADASTRO
-         ==================================================================== -->
-    <div class="card table-card p-4">
-        <form method="POST" action="{% url 'servidor_cadastrar_usuario' %}" novalidate>
-            {% csrf_token %}
-
-            <div class="form-section-header mb-3">
-                <h5 class="form-section-title"><i class="bi bi-person-badge me-2"></i>Tipo de Acesso e Vínculo</h5>
-            </div>
-
-            <div class="row g-3 mb-4">
-                <div class="col-12 col-md-6">
-                    <label for="id_tipo" class="form-label form-label-custom">Tipo de Cadastro <span class="text-danger">*</span></label>
-                    {{ form.tipo }}
-                    {% for erro in form.tipo.errors %}<div class="invalid-feedback d-block">{{ erro }}</div>{% endfor %}
-                </div>
-
-                <div class="col-12 col-md-6" id="container-sala">
-                    <label for="id_sala" class="form-label form-label-custom">Sala de Atribuição <span class="text-danger">*</span></label>
-                    {{ form.sala }}
-                    <datalist id="lista-salas-colega">
-                        {% for rotulo in form.opcoes_datalist_salas %}
-                            <option value="{{ rotulo }}"></option>
-                        {% endfor %}
-                    </datalist>
-                    <small class="text-muted d-block mt-1">Digite para buscar uma sala ativa da unidade (obrigatório para Servidor).</small>
-                    {% for erro in form.sala.errors %}<div class="invalid-feedback d-block">{{ erro }}</div>{% endfor %}
-                </div>
-            </div>
-
-            <hr class="my-4 hr-custom">
-
-            <div class="form-section-header mb-3">
-                <h5 class="form-section-title"><i class="bi bi-card-text me-2"></i>Dados Cadastrais</h5>
-            </div>
-
-            <div class="row g-3 mb-4">
-                <div class="col-12 col-md-6">
-                    <label for="id_nome" class="form-label form-label-custom">Nome Completo <span class="text-danger">*</span></label>
-                    {{ form.nome }}
-                    {% for erro in form.nome.errors %}<div class="invalid-feedback d-block">{{ erro }}</div>{% endfor %}
-                </div>
-
-                <div class="col-12 col-md-6">
-                    <label for="id_username" class="form-label form-label-custom">Nome de Usuário (Login) <span class="text-danger">*</span></label>
-                    {{ form.username }}
-                    {% for erro in form.username.errors %}<div class="invalid-feedback d-block">{{ erro }}</div>{% endfor %}
-                </div>
-
-                <div class="col-12 col-md-4">
-                    <label for="id_cpf" class="form-label form-label-custom">CPF <span class="text-danger">*</span></label>
-                    {{ form.cpf }}
-                    {% for erro in form.cpf.errors %}<div class="invalid-feedback d-block">{{ erro }}</div>{% endfor %}
-                </div>
-
-                <div class="col-12 col-md-4">
-                    <label for="id_email" class="form-label form-label-custom">E-mail Institucional <span class="text-danger">*</span></label>
-                    {{ form.email }}
-                    {% for erro in form.email.errors %}<div class="invalid-feedback d-block">{{ erro }}</div>{% endfor %}
-                </div>
-
-                <div class="col-12 col-md-4">
-                    <label for="id_telefone" class="form-label form-label-custom">Telefone / WhatsApp</label>
-                    {{ form.telefone }}
-                    {% for erro in form.telefone.errors %}<div class="invalid-feedback d-block">{{ erro }}</div>{% endfor %}
-                </div>
-            </div>
-
-            <hr class="my-4 hr-custom">
-
-            <div class="form-section-header mb-3">
-                <h5 class="form-section-title"><i class="bi bi-key-fill me-2"></i>Definição de Senha</h5>
-            </div>
-
-            <div class="row g-3 mb-4">
-                <div class="col-12 col-md-6">
-                    <label for="id_senha" class="form-label form-label-custom">Senha Inicial <span class="text-danger">*</span></label>
-                    {{ form.senha }}
-                    {% for erro in form.senha.errors %}<div class="invalid-feedback d-block">{{ erro }}</div>{% endfor %}
-                </div>
-
-                <div class="col-12 col-md-6">
-                    <label for="id_confirmar_senha" class="form-label form-label-custom">Confirmar Senha Inicial <span class="text-danger">*</span></label>
-                    {{ form.confirmar_senha }}
-                    {% for erro in form.confirmar_senha.errors %}<div class="invalid-feedback d-block">{{ erro }}</div>{% endfor %}
-                </div>
-            </div>
-
-            <div class="d-flex justify-content-end gap-2">
-                <a href="{% url 'servidor_usuarios_instituicao' %}" class="btn btn-secondary-custom">Cancelar</a>
-                <button type="submit" class="btn btn-primary-custom">
-                    <i class="bi bi-check-circle-fill me-1"></i> Confirmar Cadastro
-                </button>
-            </div>
-        </form>
+    <div class="fl-form-actions">
+      <a href="{% url 'servidor_usuarios_instituicao' %}" class="btn btn-secondary-custom">Cancelar</a>
+      <button type="submit" class="btn btn-primary"><i class="bi bi-check2-circle" aria-hidden="true"></i> Confirmar cadastro</button>
     </div>
-
+  </form>
 </div>
-{% endblock %}
-
-{% block extra_scripts %}
-<script src="{% static 'js/cadastrar_usuario_servidor.js' %}"></script>
 {% endblock %}

@@ -1,0 +1,2 @@
+{% comment %}Badge Ativo/Inativo. Parâmetros: ativo (bool) · rotulo_ativo · rotulo_inativo{% endcomment %}
+{% if ativo %}<span class="status-badge status-ativo">{{ rotulo_ativo|default:"Ativo" }}</span>{% else %}<span class="status-badge status-inativo">{{ rotulo_inativo|default:"Inativo" }}</span>{% endif %}

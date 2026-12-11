@@ -1,350 +1,103 @@
 {% extends "serv/base.html" %}
-{% load static %}
+{% comment %}
+  Edição de item (servidor). Campos renderizados pelos widgets do form.
+  O id do input de foto é entregue ao JS via json_script (sem interpolar
+  valores em <script>); prévia da foto: pages.js (FindLog.pages["item-form"]).
+{% endcomment %}
 
-{% block title %}Editar Item {{ item.codigo }} | {{ item.instituicao.nome }}{% endblock %}
-
-{% block extra_head %}
-<link rel="stylesheet" href="{% static 'css/salas.css' %}">
-{% endblock %}
+{% block title %}Editar {{ item.nome|default:"item" }} | {{ instituicao.nome }}{% endblock %}
+{% block page_id %}item-form{% endblock %}
 
 {% block content %}
-<div class="container-fluid px-0">
+<header class="fl-page-header">
+  <div>
+    <ol class="fl-breadcrumb">
+      <li><a href="{% url 'servidor_listar_itens' %}">Itens</a></li>
+      <li><a href="{% url 'servidor_detalhes_item' item.uuid %}">{{ item.codigo|default:"Item" }}</a></li>
+      <li aria-current="page">Editar</li>
+    </ol>
+    <h1 class="fl-page-title d-flex flex-wrap align-items-center gap-2">
+      Editar {{ item.nome|default:"item sem identificação" }}
+      {% include "partials/_status_item.html" with item=item %}
+    </h1>
+    <p class="fl-page-subtitle">Unidade: <strong>{{ item.instituicao.nome }}</strong> · Campos com <span class="text-danger">*</span> são obrigatórios.</p>
+  </div>
+</header>
 
-    <!-- ====================================================================
-         1. HERO CARD DO MÓDULO
-         ==================================================================== -->
-    <section class="dash-hero-card mb-4">
-        <div class="row align-items-center g-3">
-            <div class="col-12 col-lg-7">
-                <div class="d-flex align-items-center gap-3">
-                    <div class="dash-hero-icon d-none d-sm-grid">
-                        <i class="bi bi-pencil-square"></i>
-                    </div>
-                    <div>
-                        <div class="d-flex align-items-center gap-2 flex-wrap mb-1">
-                            <span class="sala-badge-code">
-                                <i class="bi bi-tag-fill me-1 text-muted"></i>{{ item.codigo|default:"S/ CÓDIGO" }}
-                            </span>
-                            <span class="sala-badge bg-secondary-subtle text-secondary">
-                                <i class="bi bi-box-seam"></i> {{ item.get_status_display }}
-                            </span>
-                        </div>
-                        <h1 class="dash-hero-title mb-1">
-                            Editar Item: {{ item.nome|default:"Sem identificação" }}
-                        </h1>
-                        <p class="dash-hero-subtitle mb-0">
-                            Unidade: <strong>{{ item.instituicao.nome }}</strong>
-                        </p>
-                    </div>
-                </div>
-            </div>
-
-            <div class="col-12 col-lg-5 text-start text-lg-end">
-                <div class="d-flex flex-wrap gap-2 justify-content-lg-end">
-                    <a href="{% url 'servidor_detalhes_item' item.uuid %}" class="dash-btn-hero btn-secondary-custom flex-fill flex-sm-grow-0">
-                        <i class="bi bi-eye"></i> Detalhes
-                    </a>
-                    <a href="{% url 'servidor_listar_itens' %}" class="dash-btn-hero btn-secondary-custom flex-fill flex-sm-grow-0">
-                        <i class="bi bi-arrow-left"></i> Voltar aos Itens
-                    </a>
-                </div>
-            </div>
-        </div>
-    </section>
-
-    <!-- ====================================================================
-         2. MENSAGENS FLASH E ERROS GLOBAIS
-         ==================================================================== -->
-    {% if messages %}
-        <div class="mb-3">
-            {% for message in messages %}
-                <div class="alert alert-{% if message.tags == 'error' %}danger{% else %}{{ message.tags }}{% endif %} alert-dismissible fade show shadow-sm" role="alert">
-                    <div class="d-flex align-items-center gap-2">
-                        <i class="bi bi-info-circle-fill"></i>
-                        <span>{{ message }}</span>
-                    </div>
-                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-                </div>
-            {% endfor %}
-        </div>
-    {% endif %}
+<div class="split">
+  <form method="POST" action="{% url 'servidor_atualizar_item' item.uuid %}" enctype="multipart/form-data" novalidate class="fl-stack min-w-0">
+    {% csrf_token %}
+    {{ form.foto.id_for_label|json_script:"itemFotoInputId" }}
 
     {% if form.non_field_errors %}
-        <div class="alert alert-danger alert-dismissible fade show shadow-sm mb-3" role="alert">
-            {% for erro in form.non_field_errors %}
-                <div><i class="bi bi-exclamation-triangle-fill me-2"></i>{{ erro }}</div>
-            {% endfor %}
-            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-        </div>
+      <div class="alert alert-danger mb-0" role="alert">{% for erro in form.non_field_errors %}<div>{{ erro }}</div>{% endfor %}</div>
     {% endif %}
 
-    <div class="row g-4">
-        <!-- ================================================================
-             3. FORMULÁRIO DE EDIÇÃO
-             ================================================================ -->
-        <div class="col-12 col-lg-8">
-            <div class="sala-feed-card p-4">
-                <div class="d-flex justify-content-between align-items-center border-bottom pb-3 mb-4">
-                    <h2 class="h5 fw-bold text-dark mb-0">
-                        <i class="bi bi-box-seam me-2 text-primary"></i>Dados do Item
-                    </h2>
-                    <span class="text-muted small">Campos com <span class="text-danger">*</span> são obrigatórios</span>
-                </div>
-
-                <form method="POST" action="{% url 'servidor_atualizar_item' item.uuid %}" enctype="multipart/form-data" novalidate>
-                    {% csrf_token %}
-
-                    <!-- ====================================================
-                         BLOCO 1: CAMPOS OBRIGATÓRIOS (NA FRENTE)
-                         ==================================================== -->
-                    <fieldset class="border rounded-3 p-3 p-md-4 mb-4">
-                        <legend class="float-none w-auto px-2 fs-6 fw-bold text-primary d-flex align-items-center gap-2">
-                            <i class="bi bi-asterisk text-danger"></i>
-                            <span>Informações Obrigatórias do Registro</span>
-                        </legend>
-
-                        <div class="row g-3">
-                            <div class="col-12 col-md-7">
-                                <label for="{{ form.nome.id_for_label }}" class="form-label form-label-custom">
-                                    Identificação / Nome do Item <span class="text-danger">*</span>
-                                </label>
-                                {{ form.nome }}
-                                {% for erro in form.nome.errors %}<div class="invalid-feedback d-block">{{ erro }}</div>{% endfor %}
-                            </div>
-
-                            <div class="col-12 col-md-5">
-                                <label for="{{ form.categoria.id_for_label }}" class="form-label form-label-custom">
-                                    Categoria <span class="text-danger">*</span>
-                                </label>
-                                {{ form.categoria }}
-                                <datalist id="lista-categorias-item">
-                                    {% for nome_cat in form.opcoes_datalist_categorias %}
-                                        <option value="{{ nome_cat }}"></option>
-                                    {% endfor %}
-                                </datalist>
-                                {% for erro in form.categoria.errors %}<div class="invalid-feedback d-block">{{ erro }}</div>{% endfor %}
-                            </div>
-
-                            <div class="col-12 col-md-6">
-                                <label for="{{ form.foto.id_for_label }}" class="form-label form-label-custom">
-                                    <i class="bi bi-camera-fill me-1 text-primary"></i>Fotografia do Objeto <span class="text-danger">*</span>
-                                </label>
-                                {{ form.foto }}
-                                <div class="form-text small text-muted">
-                                    {% if item.foto %}
-                                        A foto atual será mantida caso nenhum novo arquivo seja enviado.
-                                    {% else %}
-                                        Envie uma foto do objeto (obrigatória).
-                                    {% endif %}
-                                </div>
-                                {% for erro in form.foto.errors %}<div class="invalid-feedback d-block">{{ erro }}</div>{% endfor %}
-
-                                <div id="previewFotoAtualizarContainer" class="mt-2 {% if not item.foto %}d-none{% endif %}">
-                                    <img id="previewFotoAtualizarImg"
-                                         src="{% if item.foto %}{{ item.foto.url }}{% endif %}"
-                                         alt="Fotografia do item {{ item.nome|default:item.codigo }}"
-                                         class="img-thumbnail rounded"
-                                         style="max-height: 160px;">
-                                </div>
-                            </div>
-
-                            <div class="col-12 col-md-6">
-                                <label for="{{ form.descricao.id_for_label }}" class="form-label form-label-custom">
-                                    Descrição Detalhada / Avarias <span class="text-danger">*</span>
-                                </label>
-                                {{ form.descricao }}
-                                <div class="form-text small text-muted">
-                                    Evite expor senhas, números de documentos ou marcas exclusivas que servirão de prova na reivindicação.
-                                </div>
-                                {% for erro in form.descricao.errors %}<div class="invalid-feedback d-block">{{ erro }}</div>{% endfor %}
-
-                                <div class="form-check form-switch mt-3 p-3 rounded-3 bg-warning-subtle border border-warning-subtle">
-                                    {{ form.contem_dados_sensiveis }}
-                                    <label class="form-check-label fw-semibold text-dark ms-1" for="{{ form.contem_dados_sensiveis.id_for_label }}">
-                                        <i class="bi bi-shield-lock-fill text-warning-emphasis me-1"></i>
-                                        Contém dados pessoais sensíveis (LGPD)
-                                    </label>
-                                </div>
-                            </div>
-                        </div>
-                    </fieldset>
-
-                    <!-- ====================================================
-                         BLOCO 2: VÍNCULO, LOCALIZAÇÃO E GUARDA (OPCIONAIS)
-                         ==================================================== -->
-                    <fieldset class="border rounded-3 p-3 p-md-4 mb-4">
-                        <legend class="float-none w-auto px-2 fs-6 fw-bold text-secondary d-flex align-items-center gap-2">
-                            <i class="bi bi-geo-alt-fill text-primary"></i>
-                            <span>Vínculo, Localização e Guarda <small class="fw-normal text-muted">(Opcional)</small></span>
-                        </legend>
-
-                        <div class="row g-3">
-                            <div class="col-12 col-md-6">
-                                <label for="{{ form.dono.id_for_label }}" class="form-label form-label-custom">Dono do Item</label>
-                                {{ form.dono }}
-                                {% for erro in form.dono.errors %}<div class="invalid-feedback d-block">{{ erro }}</div>{% endfor %}
-                            </div>
-
-                            <div class="col-12 col-md-6">
-                                <label for="{{ form.servidor_guarda.id_for_label }}" class="form-label form-label-custom">Servidor Responsável pela Guarda</label>
-                                {{ form.servidor_guarda }}
-                                {% for erro in form.servidor_guarda.errors %}<div class="invalid-feedback d-block">{{ erro }}</div>{% endfor %}
-                            </div>
-
-                            <div class="col-12 col-md-4">
-                                <label for="{{ form.local.id_for_label }}" class="form-label form-label-custom">Local onde foi Encontrado</label>
-                                {{ form.local }}
-                                {% for erro in form.local.errors %}<div class="invalid-feedback d-block">{{ erro }}</div>{% endfor %}
-                            </div>
-
-                            <div class="col-12 col-md-4">
-                                <label for="{{ form.local_guardado.id_for_label }}" class="form-label form-label-custom">Local onde está Guardado</label>
-                                {{ form.local_guardado }}
-                                {% for erro in form.local_guardado.errors %}<div class="invalid-feedback d-block">{{ erro }}</div>{% endfor %}
-                            </div>
-
-                            <div class="col-12 col-md-4">
-                                <label for="{{ form.data_hora_encontrado.id_for_label }}" class="form-label form-label-custom">Data/Hora Encontrado</label>
-                                {{ form.data_hora_encontrado }}
-                                {% for erro in form.data_hora_encontrado.errors %}<div class="invalid-feedback d-block">{{ erro }}</div>{% endfor %}
-                            </div>
-
-                            <!-- Datalist compartilhado para Local Encontrado e Local Guardado -->
-                            <datalist id="lista-salas-item">
-                                {% for rotulo_sala in form.opcoes_datalist_salas %}
-                                    <option value="{{ rotulo_sala }}"></option>
-                                {% endfor %}
-                            </datalist>
-                        </div>
-                    </fieldset>
-
-                    <!-- ====================================================
-                         BLOCO 3: CARACTERÍSTICAS FÍSICAS (OPCIONAIS)
-                         ==================================================== -->
-                    <fieldset class="border rounded-3 p-3 p-md-4 mb-4">
-                        <legend class="float-none w-auto px-2 fs-6 fw-bold text-secondary d-flex align-items-center gap-2">
-                            <i class="bi bi-sliders text-primary"></i>
-                            <span>Características Físicas <small class="fw-normal text-muted">(Opcional)</small></span>
-                        </legend>
-
-                        <div class="row g-3">
-                            <div class="col-12 col-md-3">
-                                <label for="{{ form.marca_ou_modelo.id_for_label }}" class="form-label form-label-custom">Marca ou Modelo</label>
-                                {{ form.marca_ou_modelo }}
-                                {% for erro in form.marca_ou_modelo.errors %}<div class="invalid-feedback d-block">{{ erro }}</div>{% endfor %}
-                            </div>
-
-                            <div class="col-12 col-md-3">
-                                <label for="{{ form.cor.id_for_label }}" class="form-label form-label-custom">Cor Predominante</label>
-                                {{ form.cor }}
-                                {% for erro in form.cor.errors %}<div class="invalid-feedback d-block">{{ erro }}</div>{% endfor %}
-                            </div>
-
-                            <div class="col-12 col-md-3">
-                                <label for="{{ form.tamanho.id_for_label }}" class="form-label form-label-custom">Tamanho / Dimensões</label>
-                                {{ form.tamanho }}
-                                {% for erro in form.tamanho.errors %}<div class="invalid-feedback d-block">{{ erro }}</div>{% endfor %}
-                            </div>
-
-                            <div class="col-12 col-md-3">
-                                <label for="{{ form.material.id_for_label }}" class="form-label form-label-custom">Material</label>
-                                {{ form.material }}
-                                {% for erro in form.material.errors %}<div class="invalid-feedback d-block">{{ erro }}</div>{% endfor %}
-                            </div>
-                        </div>
-                    </fieldset>
-
-                    <div class="d-flex flex-column flex-sm-row justify-content-end gap-2">
-                        <a href="{% url 'servidor_detalhes_item' item.uuid %}" class="btn btn-secondary-custom">Cancelar</a>
-                        <button type="submit" class="btn btn-primary-custom">
-                            <i class="bi bi-check-circle-fill me-1"></i> Salvar Alterações
-                        </button>
-                    </div>
-                </form>
-            </div>
+    <section class="fl-card fl-card-body">
+      <h2 class="fl-form-section-title">Informações obrigatórias</h2>
+      <div class="row g-3">
+        <div class="col-md-7">{% include "partials/_field.html" with field=form.nome label="Identificação / nome do item" required=True %}</div>
+        <div class="col-md-5">
+          {% include "partials/_field.html" with field=form.categoria label="Categoria" required=True %}
+          <datalist id="lista-categorias-item">{% for nome_cat in form.opcoes_datalist_categorias %}<option value="{{ nome_cat }}"></option>{% endfor %}</datalist>
         </div>
-
-        <!-- ================================================================
-             4. PAINEL LATERAL: DADOS IMUTÁVEIS
-             ================================================================ -->
-        <div class="col-12 col-lg-4">
-            <div class="sala-feed-card p-4">
-                <h2 class="h6 fw-bold text-dark border-bottom pb-3 mb-3">
-                    <i class="bi bi-lock me-2 text-primary"></i>Dados Não Editáveis
-                </h2>
-
-                <div class="mb-3">
-                    <span class="text-uppercase text-muted fw-bold d-block mb-1" style="font-size: 0.72rem; letter-spacing: 0.5px;">Código</span>
-                    <span class="sala-badge-code">{{ item.codigo|default:"—" }}</span>
-                </div>
-
-                <div class="mb-3">
-                    <span class="text-uppercase text-muted fw-bold d-block mb-1" style="font-size: 0.72rem; letter-spacing: 0.5px;">Status Físico</span>
-                    <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle">{{ item.get_status_display }}</span>
-                    <div class="form-text small text-muted mt-1">O status é alterado pela análise das reivindicações.</div>
-                </div>
-
-                <div class="mb-3">
-                    <span class="text-uppercase text-muted fw-bold d-block mb-1" style="font-size: 0.72rem; letter-spacing: 0.5px;">Instituição</span>
-                    <span class="text-dark fw-medium">{{ item.instituicao.nome }}</span>
-                </div>
-
-                <div class="mb-3">
-                    <span class="text-uppercase text-muted fw-bold d-block mb-1" style="font-size: 0.72rem; letter-spacing: 0.5px;">Registrado em</span>
-                    <span class="text-dark">{{ item.data_registro|date:"d/m/Y \à\s H:i" }}</span>
-                </div>
-
-                <div class="mb-0">
-                    <span class="text-uppercase text-muted fw-bold d-block mb-1" style="font-size: 0.72rem; letter-spacing: 0.5px;">Responsável pelo Registro</span>
-                    <span class="text-dark">
-                        {% if item.usuario_registro %}
-                            {{ item.usuario_registro.nome|default:item.usuario_registro.username }}
-                        {% else %}
-                            Não informado
-                        {% endif %}
-                    </span>
-                </div>
-            </div>
-
-            <div class="sala-feed-card p-4 mt-4">
-                <div class="d-flex align-items-center gap-2 mb-2">
-                    <i class="bi bi-shield-exclamation text-warning fs-5"></i>
-                    <h6 class="fw-bold mb-0 text-dark">Atenção</h6>
-                </div>
-                <p class="mb-0 text-muted small">
-                    A alteração do dono ou dos locais impacta diretamente o histórico de busca e devolução deste objeto. Confirme os dados antes de salvar.
-                </p>
-            </div>
+        <div class="col-md-6">
+          {% if item.foto %}
+            {% include "partials/_field.html" with field=form.foto label="Fotografia do objeto" icon="bi-camera" required=True help="A foto atual será mantida caso nenhum novo arquivo seja enviado." %}
+          {% else %}
+            {% include "partials/_field.html" with field=form.foto label="Fotografia do objeto" icon="bi-camera" required=True help="Envie uma foto do objeto (obrigatória)." %}
+          {% endif %}
+          <div id="itemFotoPreview" class="media-frame media-frame-sm mt-2 {% if not item.foto %}d-none{% endif %}">
+            <img id="itemFotoPreviewImg" src="{% if item.foto %}{{ item.foto.url }}{% endif %}" alt="Fotografia do item {{ item.nome|default:item.codigo }}">
+          </div>
         </div>
+        <div class="col-md-6 fl-stack">
+          {% include "partials/_field.html" with field=form.descricao label="Descrição detalhada / avarias" required=True help="Evite expor senhas, números de documentos ou marcas exclusivas que servirão de prova na reivindicação." %}
+          {% include "serv/partials/_item_lgpd.html" %}
+        </div>
+      </div>
+    </section>
+
+    <section class="fl-card fl-card-body">
+      <h2 class="fl-form-section-title">Vínculo, localização e guarda <span class="text-subtle fw-normal">(opcional)</span></h2>
+      <div class="row g-3">
+        <div class="col-md-6">{% include "partials/_field.html" with field=form.dono label="Dono do item" %}</div>
+        <div class="col-md-6">{% include "partials/_field.html" with field=form.servidor_guarda label="Servidor responsável pela guarda" %}</div>
+        <div class="col-md-4">{% include "partials/_field.html" with field=form.local label="Local onde foi encontrado" %}</div>
+        <div class="col-md-4">{% include "partials/_field.html" with field=form.local_guardado label="Local onde está guardado" %}</div>
+        <div class="col-md-4">{% include "partials/_field.html" with field=form.data_hora_encontrado label="Data/hora encontrado" %}</div>
+        <datalist id="lista-salas-item">{% for rotulo_sala in form.opcoes_datalist_salas %}<option value="{{ rotulo_sala }}"></option>{% endfor %}</datalist>
+      </div>
+    </section>
+
+    <section class="fl-card fl-card-body">
+      <h2 class="fl-form-section-title">Características físicas <span class="text-subtle fw-normal">(opcional)</span></h2>
+      {% include "serv/partials/_item_caracteristicas.html" %}
+    </section>
+
+    <div class="fl-form-actions">
+      <a href="{% url 'servidor_detalhes_item' item.uuid %}" class="btn btn-secondary-custom">Cancelar</a>
+      <button type="submit" class="btn btn-primary"><i class="bi bi-check2-circle" aria-hidden="true"></i> Salvar alterações</button>
     </div>
+  </form>
 
+  <aside class="split-aside fl-stack">
+    <section class="fl-card" aria-labelledby="naoEditaveisTitulo">
+      <header class="fl-card-header"><h2 class="fl-card-title fs-6" id="naoEditaveisTitulo"><i class="bi bi-lock me-2" aria-hidden="true"></i>Dados não editáveis</h2></header>
+      <div class="fl-card-body">
+        <dl class="detail-list">
+          <div class="is-full"><dt>Código</dt><dd class="font-mono">{{ item.codigo|default:"—" }}</dd></div>
+          <div class="is-full"><dt>Status</dt><dd>{{ item.get_status_display }} <span class="d-block small text-subtle">Alterado pela análise das reivindicações.</span></dd></div>
+          <div class="is-full"><dt>Instituição</dt><dd>{{ item.instituicao.nome }}</dd></div>
+          <div class="is-full"><dt>Registrado em</dt><dd>{{ item.data_registro|date:"d/m/Y \à\s H:i" }}</dd></div>
+          <div class="is-full"><dt>Responsável pelo registro</dt><dd>{% if item.usuario_registro %}{{ item.usuario_registro.nome|default:item.usuario_registro.username }}{% else %}Não informado{% endif %}</dd></div>
+        </dl>
+      </div>
+    </section>
+    <section class="info-callout">
+      <i class="bi bi-shield-exclamation info-callout-icon" aria-hidden="true"></i>
+      <div>A alteração do dono ou dos locais impacta o histórico de busca e devolução deste objeto. Confirme os dados antes de salvar.</div>
+    </section>
+  </aside>
 </div>
-{% endblock %}
-
-{% block extra_scripts %}
-{{ form.foto.id_for_label|json_script:"atualizarItemFotoInputId" }}
-<script>
-    // Atualiza a pré-visualização da imagem caso uma nova foto seja selecionada
-    document.addEventListener("DOMContentLoaded", function () {
-        const fotoIdScript = document.getElementById("atualizarItemFotoInputId");
-        const fotoInputId = fotoIdScript ? JSON.parse(fotoIdScript.textContent) : "";
-        const inputFoto = fotoInputId ? document.getElementById(fotoInputId) : null;
-        const container = document.getElementById("previewFotoAtualizarContainer");
-        const img = document.getElementById("previewFotoAtualizarImg");
-
-        if (inputFoto && container && img) {
-            inputFoto.addEventListener("change", function () {
-                const arquivo = this.files && this.files[0];
-                if (!arquivo) return;
-
-                const leitor = new FileReader();
-                leitor.onload = function (e) {
-                    img.src = e.target.result;
-                    container.classList.remove("d-none");
-                };
-                leitor.readAsDataURL(arquivo);
-            });
-        }
-    });
-</script>
 {% endblock %}

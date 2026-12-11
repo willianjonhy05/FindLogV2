@@ -1,0 +1,66 @@
+{% comment %}
+  Campos do formulário de sala (servidor): nome · predio · andar · telefone ·
+  sala_de_aula · laboratorio · ativa (se existir no form) · descricao.
+  maxlength vem da definição do próprio campo no form.
+{% endcomment %}
+{% if form.non_field_errors %}
+  <div class="alert alert-danger" role="alert">{% for erro in form.non_field_errors %}<div>{{ erro }}</div>{% endfor %}</div>
+{% endif %}
+<div class="row g-3">
+  <div class="col-md-6">
+    <label for="id_nome" class="form-label">Nome / identificação <span class="text-danger" aria-hidden="true">*</span></label>
+    <input type="text" name="nome" id="id_nome" value="{{ form.nome.value|default:'' }}" required
+           {% if form.nome.field.max_length %}maxlength="{{ form.nome.field.max_length }}"{% endif %}
+           placeholder="Ex.: Laboratório de Redes, Sala 102"
+           class="form-control {% if form.nome.errors %}is-invalid{% endif %}" {% if form.nome.errors %}aria-invalid="true" aria-describedby="id_nome-erro"{% endif %}>
+    {% if form.nome.errors %}<div class="invalid-feedback d-block" id="id_nome-erro">{{ form.nome.errors|join:" " }}</div>{% endif %}
+  </div>
+  <div class="col-6 col-md-3">
+    <label for="id_predio" class="form-label">Prédio / bloco <span class="text-danger" aria-hidden="true">*</span></label>
+    <input type="text" name="predio" id="id_predio" value="{{ form.predio.value|default:'' }}" required
+           {% if form.predio.field.max_length %}maxlength="{{ form.predio.field.max_length }}"{% endif %}
+           placeholder="Ex.: A"
+           class="form-control {% if form.predio.errors %}is-invalid{% endif %}" {% if form.predio.errors %}aria-invalid="true" aria-describedby="id_predio-erro"{% endif %}>
+    {% if form.predio.errors %}<div class="invalid-feedback d-block" id="id_predio-erro">{{ form.predio.errors|join:" " }}</div>{% endif %}
+  </div>
+  <div class="col-6 col-md-3">
+    <label for="id_andar" class="form-label">Andar <span class="text-danger" aria-hidden="true">*</span></label>
+    <input type="text" name="andar" id="id_andar" value="{{ form.andar.value|default:'' }}" required
+           {% if form.andar.field.max_length %}maxlength="{{ form.andar.field.max_length }}"{% endif %}
+           placeholder="Ex.: Térreo"
+           class="form-control {% if form.andar.errors %}is-invalid{% endif %}" {% if form.andar.errors %}aria-invalid="true" aria-describedby="id_andar-erro"{% endif %}>
+    {% if form.andar.errors %}<div class="invalid-feedback d-block" id="id_andar-erro">{{ form.andar.errors|join:" " }}</div>{% endif %}
+  </div>
+  <div class="col-md-6">
+    <label for="id_telefone" class="form-label">Ramal / telefone</label>
+    <input type="text" name="telefone" id="id_telefone" value="{{ form.telefone.value|default:'' }}" maxlength="15"
+           inputmode="tel" placeholder="(00) 0000-0000"
+           class="form-control telefone-format {% if form.telefone.errors %}is-invalid{% endif %}" {% if form.telefone.errors %}aria-invalid="true" aria-describedby="id_telefone-erro"{% endif %}>
+    {% if form.telefone.errors %}<div class="invalid-feedback d-block" id="id_telefone-erro">{{ form.telefone.errors|join:" " }}</div>{% endif %}
+  </div>
+  <fieldset class="col-md-6">
+    <legend class="form-label fs-6">Tipo de ambiente</legend>
+    <div class="fl-cluster gap-4">
+      <div class="form-check mb-0">
+        <input class="form-check-input" type="checkbox" name="sala_de_aula" id="id_sala_de_aula" {% if form.sala_de_aula.value %}checked{% endif %}>
+        <label class="form-check-label" for="id_sala_de_aula">Sala de aula</label>
+      </div>
+      <div class="form-check mb-0">
+        <input class="form-check-input" type="checkbox" name="laboratorio" id="id_laboratorio" {% if form.laboratorio.value %}checked{% endif %}>
+        <label class="form-check-label" for="id_laboratorio">Laboratório</label>
+      </div>
+      {% if form.ativa %}
+        <div class="form-check mb-0">
+          <input class="form-check-input" type="checkbox" name="ativa" id="id_ativa" {% if form.ativa.value %}checked{% endif %}>
+          <label class="form-check-label" for="id_ativa">Sala ativa</label>
+        </div>
+      {% endif %}
+    </div>
+  </fieldset>
+  <div class="col-12">
+    <label for="id_descricao" class="form-label">Descrição e pontos de referência</label>
+    <textarea name="descricao" id="id_descricao" rows="3" class="form-control {% if form.descricao.errors %}is-invalid{% endif %}"
+              placeholder="Pontos de referência, capacidade ou equipamentos disponíveis…">{{ form.descricao.value|default:'' }}</textarea>
+    {% if form.descricao.errors %}<div class="invalid-feedback d-block">{{ form.descricao.errors|join:" " }}</div>{% endif %}
+  </div>
+</div>

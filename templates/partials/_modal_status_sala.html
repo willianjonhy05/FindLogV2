@@ -1,0 +1,32 @@
+{% comment %}
+  Modal de ativar/desativar sala. Preenchido por app.js (STATUS_MODAIS.sala)
+  a partir de data-action, data-url, data-sala-nome e data-sala-local do botão.
+{% endcomment %}
+<div class="modal fade" id="modalStatusSala" tabindex="-1" aria-labelledby="modalStatusSalaTitulo" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 class="modal-title fs-5 d-flex align-items-center gap-2">
+          <i id="modalStatusSalaIcon" class="bi bi-slash-circle" aria-hidden="true"></i>
+          <span id="modalStatusSalaTitulo">Alterar status da sala</span>
+        </h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+      </div>
+      <div class="modal-body">
+        <p id="modalStatusSalaDescricao">Confirme a alteração de disponibilidade deste ambiente:</p>
+        <div class="bg-surface-muted rounded-3 p-3">
+          <strong class="d-block" id="modalStatusSalaNome">Sala</strong>
+          <small class="text-subtle" id="modalStatusSalaLocal"></small>
+        </div>
+        <p class="small text-subtle mt-3 mb-0" id="modalStatusSalaAviso">Salas inativas não aparecem nas opções de novos cadastros de itens.</p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary-custom" data-bs-dismiss="modal">Cancelar</button>
+        <form method="POST" action="" id="formStatusSala" class="m-0">
+          {% csrf_token %}
+          <button type="submit" id="btnConfirmarStatusSala" class="btn btn-warning">Confirmar</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>

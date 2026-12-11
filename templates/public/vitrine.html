@@ -1,385 +1,196 @@
+{% extends "base.html" %}
 {% load static %}
-<!DOCTYPE html>
-<html lang="pt-BR">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <title>Vitrine de Achados e Perdidos | {{ instituicao.nome }}</title>
-    <meta name="description" content="Consulte os itens encontrados em {{ instituicao.nome }} e solicite a devolução do seu pertence no FindLog.">
-    <meta name="theme-color" content="#1A2B45">
+{% comment %}
+  Vitrine pública de itens encontrados de uma instituição (acesso via QR Code).
+  Mobile-first: busca + chips de filtro + cards logo na primeira dobra.
+  Paginação infinita: pages.js (módulo "vitrine") consome ?format=json.
+{% endcomment %}
 
-    <link rel="icon" type="image/png" href="{% static 'img/findlog_32x32.jpg' %}">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
-    <link rel="stylesheet" href="{% static 'css/tokens.css' %}">
-    <link rel="stylesheet" href="{% static 'css/style.css' %}">
-    <style>
-        body.vitrine-body {
-            font-family: var(--font-sans);
-            background-color: var(--cor-superficie-alt);
-            color: var(--texto-escuro);
-        }
-        .vitrine-hero {
-            background: linear-gradient(135deg, var(--azul-escuro) 0%, var(--azul-medio) 100%);
-            color: var(--cor-superficie);
-            padding: 0.9rem 0 1rem;
-            border-bottom: 3px solid var(--laranja-destaque);
-        }
-        @media (min-width: 768px) {
-            .vitrine-hero {
-                padding: 1.5rem 0;
-            }
-        }
-        .vitrine-search-bar {
-            background: var(--cor-superficie);
-            border: 1px solid var(--cor-borda);
-            border-radius: var(--border-radius-lg);
-            box-shadow: var(--shadow-sm);
-        }
-        .vitrine-chips-scroll {
-            display: flex;
-            flex-wrap: nowrap;
-            overflow-x: auto;
-            gap: var(--space-2);
-            padding-bottom: var(--space-1);
-            -webkit-overflow-scrolling: touch;
-            scrollbar-width: none;
-        }
-        .vitrine-chips-scroll::-webkit-scrollbar {
-            display: none;
-        }
-        .vitrine-chip {
-            flex: 0 0 auto;
-            display: inline-flex;
-            align-items: center;
-            gap: 0.35rem;
-            padding: 0.42rem 0.85rem;
-            border-radius: var(--radius-pill);
-            border: 1px solid var(--cor-borda-forte);
-            background-color: var(--cor-superficie);
-            color: var(--azul-escuro);
-            font-size: var(--text-xs);
-            font-weight: 600;
-            text-decoration: none;
-            white-space: nowrap;
-            transition: var(--transition-base);
-        }
-        .vitrine-chip:hover {
-            border-color: var(--laranja-destaque);
-            color: var(--laranja-destaque);
-        }
-        .vitrine-chip.is-active {
-            background-color: var(--azul-escuro);
-            border-color: var(--azul-escuro);
-            color: var(--cor-superficie);
-        }
-        .vitrine-chip.is-active-accent {
-            background-color: var(--laranja-destaque);
-            border-color: var(--laranja-destaque);
-            color: var(--cor-superficie);
-        }
-        .vitrine-pickup-banner {
-            background: var(--bege-card);
-            border: 1px solid var(--bege-areia);
-            border-left: 4px solid var(--laranja-destaque);
-            border-radius: var(--border-radius-base);
-            color: var(--texto-escuro);
-        }
-        .vitrine-card {
-            border: 1px solid var(--cor-borda);
-            border-radius: var(--border-radius-lg);
-            background: var(--cor-superficie);
-            overflow: hidden;
-            transition: var(--transition-base);
-            height: 100%;
-            display: flex;
-            flex-direction: column;
-        }
-        .vitrine-card:hover {
-            transform: translateY(-2px);
-            box-shadow: var(--shadow-md);
-        }
-        .vitrine-media {
-            height: 190px;
-            background: #f3f4f6;
-            position: relative;
-            overflow: hidden;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-        }
-        .vitrine-media img {
-            width: 100%;
-            height: 100%;
-            object-fit: cover;
-        }
-        .vitrine-lgpd-placeholder {
-            background: linear-gradient(135deg, #1e293b 0%, #334155 100%);
-            color: #f8fafc;
-            width: 100%;
-            height: 100%;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            padding: 1.25rem;
-            text-align: center;
-        }
-        .vitrine-btn-claim {
-            background-color: var(--laranja-destaque);
-            border-color: var(--laranja-destaque);
-            color: var(--cor-superficie);
-            font-weight: 700;
-            min-height: 44px;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-        }
-        .vitrine-btn-claim:hover {
-            background-color: var(--laranja-hover);
-            border-color: var(--laranja-hover);
-            color: var(--cor-superficie);
-        }
-    </style>
-</head>
-<body class="vitrine-body">
-    <!-- NAVBAR -->
-    <nav class="navbar navbar-expand-lg navbar-dark py-2" style="background-color: var(--azul-escuro);">
-        <div class="container">
-            <a class="navbar-brand d-flex align-items-center gap-2 fw-bold" href="{% url 'home' %}">
-                <i class="bi bi-search text-warning"></i>
-                <span>Find<span style="color: var(--laranja-destaque);">Log</span></span>
-            </a>
-            <div class="d-flex align-items-center gap-2 ms-auto">
-                {% if request.user.is_authenticated %}
-                    <a href="{% url 'login' %}" class="btn btn-sm btn-outline-light">
-                        <i class="bi bi-person-circle me-1"></i> Meu Painel
-                    </a>
-                {% else %}
-                    <a href="{% url 'novo_usuario_instituicao' token_convite %}" class="btn btn-sm btn-outline-light">
-                        <i class="bi bi-person-plus me-1"></i> Cadastre-se
-                    </a>
-                    <a href="{% url 'login' %}?inst={{ instituicao.cnpj|urlencode }}" class="btn btn-sm vitrine-btn-claim px-3" style="min-height: 34px;">
-                        <i class="bi bi-box-arrow-in-right me-1"></i> Entrar
-                    </a>
-                {% endif %}
-            </div>
-        </div>
+{% block head_title %}Achados e perdidos · {{ instituicao.nome }} | FindLog{% endblock %}
+{% block meta_description %}Itens encontrados disponíveis para retirada em {{ instituicao.nome }}.{% endblock %}
+{% block body_class %}fl-layout-topbar fl-public{% endblock %}
+{% block body_attrs %}data-page="vitrine"{% endblock %}
+
+{% block app_header %}
+<header class="fl-header">
+  {% url 'home' as brand_url %}
+  {% include "partials/_brand.html" with brand_role="Vitrine pública" %}
+  <div class="fl-header-actions">
+    {% if request.user.is_authenticated %}
+      <a href="{% url 'login' %}" class="btn btn-secondary-custom btn-sm">
+        <i class="bi bi-person-circle" aria-hidden="true"></i> Meu painel
+      </a>
+    {% else %}
+      <a href="{% url 'novo_usuario_instituicao' token_convite %}" class="btn btn-ghost btn-sm d-none d-sm-inline-flex">
+        <i class="bi bi-person-plus" aria-hidden="true"></i> Cadastre-se
+      </a>
+      <a href="{% url 'login' %}?inst={{ instituicao.cnpj|urlencode }}" class="btn btn-primary btn-sm">
+        <i class="bi bi-box-arrow-in-right" aria-hidden="true"></i> Entrar
+      </a>
+    {% endif %}
+  </div>
+</header>
+{% endblock %}
+
+{% block main %}
+{# ---------- Cabeçalho da instituição ---------- #}
+<section class="vt-hero">
+  <div class="fl-content vt-hero-inner">
+    <div class="min-w-0">
+      <span class="vt-hero-tag"><i class="bi bi-qr-code-scan" aria-hidden="true"></i> Achados e perdidos</span>
+      <h1 class="vt-hero-title">{{ instituicao.nome }}</h1>
+      <p class="vt-hero-meta">
+        <i class="bi bi-geo-alt" aria-hidden="true"></i> {{ instituicao.endereco }}
+        {% if predio_filtro %} · <strong>Prédio {{ predio_filtro }}</strong>{% endif %}
+      </p>
+    </div>
+    <span class="vt-hero-count" id="vitrineTotalBadge">
+      <i class="bi bi-box-seam" aria-hidden="true"></i>
+      {{ total_itens }} {% if total_itens == 1 %}item disponível{% else %}itens disponíveis{% endif %}
+    </span>
+  </div>
+</section>
+
+<div class="fl-content">
+  {# ---------- Busca e filtros ---------- #}
+  <section class="fl-card fl-card-body vt-filters" aria-label="Busca e filtros rápidos">
+    <form method="GET" action="{% url 'vitrine_publica' instituicao.slug %}" class="vt-search" id="vitrineFilterForm" role="search" data-no-loading>
+      {% if predio_filtro %}<input type="hidden" name="predio" id="vitrinePredio" value="{{ predio_filtro }}">{% endif %}
+      {% if categoria_filtro %}<input type="hidden" name="categoria" id="vitrineCategoria" value="{{ categoria_filtro }}">{% endif %}
+      <input type="hidden" name="ordem" id="vitrineOrdem" value="{{ ordem|default:'recent' }}">
+
+      <div class="fl-input-icon vt-search-input">
+        <i class="bi bi-search" aria-hidden="true"></i>
+        <label for="vitrineBusca" class="visually-hidden">Buscar objeto encontrado</label>
+        <input type="search" id="vitrineBusca" name="q" value="{{ termo_busca }}" class="form-control"
+               placeholder="Buscar mochila, garrafa, documento, chave…" enterkeyhint="search">
+      </div>
+      <button type="submit" class="btn btn-primary">Buscar</button>
+
+      <label for="vitrinePredioSelect" class="visually-hidden">Filtrar por prédio</label>
+      <select id="vitrinePredioSelect" class="form-select vt-search-select" data-vitrine-predio>
+        <option value="">Todos os prédios</option>
+        {% for predio in predios_disponiveis %}
+          <option value="{{ predio }}" {% if predio_filtro|lower == predio|lower %}selected{% endif %}>Prédio {{ predio }}</option>
+        {% endfor %}
+      </select>
+
+      {% if predio_filtro or termo_busca or categoria_filtro or ordem == 'old' %}
+        <a href="{% url 'vitrine_publica' instituicao.slug %}" class="btn btn-ghost" aria-label="Limpar filtros">
+          <i class="bi bi-x-lg" aria-hidden="true"></i> <span class="d-none d-md-inline">Limpar</span>
+        </a>
+      {% endif %}
+    </form>
+
+    <nav class="vitrine-chips-scroll chips" aria-label="Filtros rápidos por prédio e categoria">
+      <a href="{% url 'vitrine_publica' instituicao.slug %}{% if termo_busca %}?q={{ termo_busca|urlencode }}{% endif %}"
+         class="chip {% if not predio_filtro and not categoria_filtro and ordem != 'old' %}is-active{% endif %}">
+        <i class="bi bi-grid" aria-hidden="true"></i> Todos
+      </a>
+      <a href="{% url 'vitrine_publica' instituicao.slug %}?ordem=recent{% if predio_filtro %}&predio={{ predio_filtro|urlencode }}{% endif %}{% if categoria_filtro %}&categoria={{ categoria_filtro|urlencode }}{% endif %}{% if termo_busca %}&q={{ termo_busca|urlencode }}{% endif %}"
+         class="chip">
+        <i class="bi bi-clock-history" aria-hidden="true"></i> Recentes
+      </a>
+      {% for predio in predios_disponiveis %}
+        <a href="{% url 'vitrine_publica' instituicao.slug %}?predio={{ predio|urlencode }}{% if termo_busca %}&q={{ termo_busca|urlencode }}{% endif %}"
+           class="chip {% if predio_filtro|lower == predio|lower %}is-active{% endif %}"
+           {% if predio_filtro|lower == predio|lower %}aria-current="true"{% endif %}>
+          <i class="bi bi-building" aria-hidden="true"></i> Prédio {{ predio }}
+        </a>
+      {% endfor %}
+      {% for cat in categorias_disponiveis %}
+        <a href="{% url 'vitrine_publica' instituicao.slug %}?categoria={{ cat.nome|urlencode }}{% if predio_filtro %}&predio={{ predio_filtro|urlencode }}{% endif %}{% if termo_busca %}&q={{ termo_busca|urlencode }}{% endif %}"
+           class="chip {% if categoria_filtro == cat.nome %}is-active{% endif %}"
+           {% if categoria_filtro == cat.nome %}aria-current="true"{% endif %}>
+          <i class="bi bi-tag" aria-hidden="true"></i> {{ cat.nome }} <span class="chip-count">{{ cat.total }}</span>
+        </a>
+      {% endfor %}
     </nav>
+  </section>
 
-    <!-- HERO COMPACTO MOBILE-FIRST -->
-    <header class="vitrine-hero">
-        <div class="container">
-            <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2">
-                <div>
-                    <span class="badge bg-warning text-dark mb-1">
-                        <i class="bi bi-qr-code-scan me-1"></i> Vitrine Pública
-                    </span>
-                    <h1 class="h4 fw-bold mb-0 text-white">{{ instituicao.nome }}</h1>
-                    <p class="mb-0 text-white-50 small">
-                        <i class="bi bi-geo-alt me-1"></i>{{ instituicao.endereco }}
-                        {% if predio_filtro %}
-                            &bull; <strong class="text-white">Prédio {{ predio_filtro }}</strong>
-                        {% endif %}
-                    </p>
-                </div>
-                <div class="text-md-end">
-                    <span class="badge bg-light text-dark px-3 py-2" id="vitrineTotalBadge">
-                        <i class="bi bi-box-seam me-1"></i>
-                        {{ total_itens }} {% if total_itens == 1 %}item disponível{% else %}itens disponíveis{% endif %}
-                    </span>
-                </div>
+  {# ---------- Grade de itens ---------- #}
+  <section id="vitrineGrid" class="item-grid"
+           data-vitrine-url="{% url 'vitrine_publica' instituicao.slug %}"
+           data-has-next="{{ has_next|yesno:'true,false' }}"
+           data-next-page="{{ next_page }}"
+           data-inst-cnpj="{{ instituicao.cnpj }}"
+           data-is-usuario="{% if request.user.is_authenticated and request.user.tipo == 2 %}true{% else %}false{% endif %}"
+           data-login-url="{% url 'login' %}"
+           data-claim-url="{% url 'usuario_abrir_reivindicacao' '00000000-0000-0000-0000-000000000000' %}"
+           aria-label="Itens encontrados disponíveis na instituição">
+    {% for item in itens %}
+      <article class="item-card">
+        <div class="item-card-media">
+          {% if item.contem_dados_sensiveis %}
+            <div class="item-card-lgpd">
+              <i class="bi bi-shield-lock-fill" aria-hidden="true"></i>
+              <strong>Documento / Cartão Protegido (LGPD)</strong>
+              <span>Foto ocultada para proteção de dados pessoais</span>
             </div>
-        </div>
-    </header>
-
-    <!-- PRIMEIRA DOBRA MOBILE: BUSCA + CHIPS RÁPIDOS + CARDS -->
-    <main class="container py-3 py-md-4">
-        <section class="vitrine-search-bar p-3 mb-3" aria-label="Busca e filtros rápidos">
-            <form method="GET" action="{% url 'vitrine_publica' instituicao.slug %}" class="row g-2 align-items-center" id="vitrineFilterForm">
-                {% if predio_filtro %}<input type="hidden" name="predio" id="vitrinePredio" value="{{ predio_filtro }}">{% endif %}
-                {% if categoria_filtro %}<input type="hidden" name="categoria" id="vitrineCategoria" value="{{ categoria_filtro }}">{% endif %}
-                <input type="hidden" name="ordem" id="vitrineOrdem" value="{{ ordem|default:'recent' }}">
-
-                <div class="col-12 col-md-8">
-                    <label for="vitrineBusca" class="visually-hidden">Buscar objeto encontrado</label>
-                    <div class="input-group">
-                        <span class="input-group-text bg-white border-end-0 text-secondary">
-                            <i class="bi bi-search" aria-hidden="true"></i>
-                        </span>
-                        <input type="search" id="vitrineBusca" name="q" value="{{ termo_busca }}"
-                               class="form-control border-start-0 ps-0"
-                               placeholder="Buscar mochila, garrafa, documento, chave...">
-                        <button type="submit" class="btn btn-dark px-3 fw-semibold">Buscar</button>
-                    </div>
-                </div>
-
-                <div class="col-12 col-md-4 d-flex gap-2 justify-content-md-end">
-                    <select aria-label="Filtrar por prédio" class="form-select form-select-sm"
-                            onchange="const url=new URL(window.location.href); if(this.value){url.searchParams.set('predio', this.value);}else{url.searchParams.delete('predio');} window.location.href=url.toString();">
-                        <option value="">Todos os prédios</option>
-                        {% for predio in predios_disponiveis %}
-                            <option value="{{ predio }}" {% if predio_filtro|lower == predio|lower %}selected{% endif %}>Prédio {{ predio }}</option>
-                        {% endfor %}
-                    </select>
-                    {% if predio_filtro or termo_busca or categoria_filtro or ordem == 'old' %}
-                        <a href="{% url 'vitrine_publica' instituicao.slug %}" class="btn btn-sm btn-outline-secondary" title="Limpar filtros">
-                            <i class="bi bi-x-lg"></i>
-                        </a>
-                    {% endif %}
-                </div>
-            </form>
-
-            <!-- Chips de filtro rápido (Prédios, Recentes e Categorias) -->
-            <div class="vitrine-chips-scroll mt-3" role="navigation" aria-label="Filtros rápidos por prédio e categoria">
-                <a href="{% url 'vitrine_publica' instituicao.slug %}{% if termo_busca %}?q={{ termo_busca|urlencode }}{% endif %}"
-                   class="vitrine-chip {% if not predio_filtro and not categoria_filtro and ordem != 'old' %}is-active{% endif %}">
-                    <i class="bi bi-grid-fill"></i> Todos
-                </a>
-
-                <a href="{% url 'vitrine_publica' instituicao.slug %}?ordem=recent{% if predio_filtro %}&predio={{ predio_filtro|urlencode }}{% endif %}{% if categoria_filtro %}&categoria={{ categoria_filtro|urlencode }}{% endif %}{% if termo_busca %}&q={{ termo_busca|urlencode }}{% endif %}"
-                   class="vitrine-chip {% if ordem != 'old' and not predio_filtro and not categoria_filtro %}is-active-accent{% endif %}">
-                    <i class="bi bi-clock-history"></i> Recentes
-                </a>
-
-                {% for predio in predios_disponiveis %}
-                    <a href="{% url 'vitrine_publica' instituicao.slug %}?predio={{ predio|urlencode }}{% if termo_busca %}&q={{ termo_busca|urlencode }}{% endif %}"
-                       class="vitrine-chip {% if predio_filtro|lower == predio|lower %}is-active{% endif %}">
-                        <i class="bi bi-building"></i> Prédio {{ predio }}
-                    </a>
-                {% endfor %}
-
-                {% for cat in categorias_disponiveis %}
-                    <a href="{% url 'vitrine_publica' instituicao.slug %}?categoria={{ cat.nome|urlencode }}{% if predio_filtro %}&predio={{ predio_filtro|urlencode }}{% endif %}{% if termo_busca %}&q={{ termo_busca|urlencode }}{% endif %}"
-                       class="vitrine-chip {% if categoria_filtro == cat.nome %}is-active{% endif %}">
-                        <i class="bi bi-tag-fill"></i> {{ cat.nome }} ({{ cat.total }})
-                    </a>
-                {% endfor %}
-            </div>
-        </section>
-
-        <!-- GRID DE ITENS (PRIMEIRO CONTEÚDO ACIMA DA DOBRA NO MOBILE) -->
-        <section id="vitrineGrid"
-                 class="row g-3 g-md-4 mb-4"
-                 data-vitrine-url="{% url 'vitrine_publica' instituicao.slug %}"
-                 data-has-next="{{ has_next|yesno:'true,false' }}"
-                 data-next-page="{{ next_page }}"
-                 data-inst-cnpj="{{ instituicao.cnpj }}"
-                 data-is-usuario="{% if request.user.is_authenticated and request.user.tipo == 2 %}true{% else %}false{% endif %}"
-                 data-login-url="{% url 'login' %}"
-                 aria-label="Itens encontrados disponíveis na instituição">
-            {% for item in itens %}
-                <div class="col-12 col-sm-6 col-lg-4">
-                    <article class="vitrine-card">
-                        <div class="vitrine-media">
-                            {% if item.contem_dados_sensiveis %}
-                                <div class="vitrine-lgpd-placeholder">
-                                    <i class="bi bi-shield-lock-fill fs-1 text-warning mb-2"></i>
-                                    <strong class="small">Documento / Cartão Protegido (LGPD)</strong>
-                                    <span class="text-white-50" style="font-size: 0.78rem;">
-                                        Foto ocultada para proteção de dados pessoais
-                                    </span>
-                                </div>
-                            {% elif item.thumbnail or item.foto %}
-                                <img src="{% if item.thumbnail %}{{ item.thumbnail.url }}{% else %}{{ item.foto.url }}{% endif %}"
-                                     alt="Foto de {{ item.titulo_publico }}"
-                                     loading="lazy" decoding="async">
-                            {% else %}
-                                <div class="text-center text-muted p-3">
-                                    <i class="bi bi-image fs-1 d-block mb-1"></i>
-                                    <span class="small">Sem fotografia</span>
-                                </div>
-                            {% endif %}
-                        </div>
-
-                        <div class="p-3 d-flex flex-column flex-grow-1">
-                            <div class="d-flex justify-content-between align-items-center mb-2 gap-2">
-                                <span class="badge bg-light text-secondary border">
-                                    <i class="bi bi-tag-fill me-1"></i>{{ item.categoria.nome|default:"Sem categoria" }}
-                                </span>
-                                <span class="small text-muted font-monospace">#{{ item.codigo }}</span>
-                            </div>
-
-                            <h2 class="h6 fw-bold text-dark mb-2">{{ item.titulo_publico }}</h2>
-
-                            {% if item.descricao_publica %}
-                                <p class="small text-secondary mb-2 flex-grow-1">{{ item.descricao_publica|truncatechars:120 }}</p>
-                            {% else %}
-                                <div class="flex-grow-1"></div>
-                            {% endif %}
-
-                            <div class="small text-muted mb-3">
-                                <div>
-                                    <i class="bi bi-geo-alt-fill text-primary me-1"></i>
-                                    {% if item.local %}
-                                        Prédio {{ item.local.predio }} &bull; {{ item.local.nome }}
-                                    {% else %}
-                                        Local aproximado não informado
-                                    {% endif %}
-                                </div>
-                                <div>
-                                    <i class="bi bi-calendar3 text-secondary me-1"></i>
-                                    Encontrado em {{ item.data_hora_encontrado|default:item.data_registro|date:"d/m/Y H:i" }}
-                                </div>
-                            </div>
-
-                            {% if request.user.is_authenticated and request.user.tipo == 2 %}
-                                <a href="{% url 'usuario_abrir_reivindicacao' item.uuid %}" class="btn vitrine-btn-claim w-100">
-                                    <i class="bi bi-person-raised-hand me-1"></i> Este item é meu
-                                </a>
-                            {% else %}
-                                <a href="{% url 'login' %}?next={% url 'usuario_abrir_reivindicacao' item.uuid %}&inst={{ instituicao.cnpj|urlencode }}"
-                                   class="btn vitrine-btn-claim w-100">
-                                    <i class="bi bi-person-raised-hand me-1"></i> Este item é meu
-                                </a>
-                            {% endif %}
-                        </div>
-                    </article>
-                </div>
-            {% empty %}
-                <div class="col-12">
-                    <div class="card border-0 shadow-sm rounded-4 p-5 text-center">
-                        <i class="bi bi-inbox fs-1 text-secondary mb-2"></i>
-                        <h2 class="h5 fw-bold text-dark">Nenhum item encontrado no momento</h2>
-                        <p class="text-muted small mb-0">
-                            Não há objetos disponíveis para os filtros selecionados em {{ instituicao.nome }}.
-                        </p>
-                    </div>
-                </div>
-            {% endfor %}
-        </section>
-
-        <!-- SENTINELA DO SCROLL INFINITO -->
-        <div id="vitrineSentinel" class="text-center py-3 {% if not has_next %}d-none{% endif %}">
-            <div class="spinner-border spinner-border-sm text-warning me-2" role="status"></div>
-            <span class="small text-muted">Carregando mais itens...</span>
+          {% elif item.thumbnail or item.foto %}
+            <img src="{% if item.thumbnail %}{{ item.thumbnail.url }}{% else %}{{ item.foto.url }}{% endif %}"
+                 alt="Foto de {{ item.titulo_publico }}" loading="lazy" decoding="async">
+          {% else %}
+            <div class="item-card-nophoto"><i class="bi bi-image" aria-hidden="true"></i><span>Sem fotografia</span></div>
+          {% endif %}
         </div>
 
-        <!-- INSTRUÇÕES CLARAS DE ONDE E QUANDO RETIRAR O ITEM -->
-        <section class="vitrine-pickup-banner p-3 p-md-4 mt-2" aria-label="Instruções de retirada de itens">
-            <div class="d-flex align-items-start gap-3">
-                <div class="fs-4 text-warning flex-shrink-0">
-                    <i class="bi bi-info-circle-fill" aria-hidden="true"></i>
-                </div>
-                <div>
-                    <h2 class="h6 fw-bold mb-1">Onde e quando retirar o item encontrado</h2>
-                    <p class="small mb-1">
-                        <strong>Local de retirada:</strong> Recepção / Setor de Achados e Perdidos &mdash; {{ instituicao.endereco }}.
-                    </p>
-                    <p class="small mb-0 text-secondary">
-                        <strong>Horário de atendimento:</strong> Segunda a sexta-feira, das 08h às 17h.
-                        Após clicar em <em>"Este item é meu"</em> e ter sua reivindicação aprovada, compareça com documento oficial com foto.
-                        {% if instituicao.telefone %}Dúvidas: {{ instituicao.telefone_formatado }}.{% endif %}
-                    </p>
-                </div>
-            </div>
-        </section>
-    </main>
+        <div class="item-card-body">
+          <div class="item-card-top">
+            <span class="item-card-cat"><i class="bi bi-tag" aria-hidden="true"></i> {{ item.categoria.nome|default:"Sem categoria" }}</span>
+            <span class="item-card-code">#{{ item.codigo }}</span>
+          </div>
 
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-    <script src="{% static 'js/public_vitrine.js' %}"></script>
-</body>
-</html>
+          <h2 class="item-card-title">{{ item.titulo_publico }}</h2>
+          {% if item.descricao_publica %}<p class="item-card-desc">{{ item.descricao_publica|truncatechars:120 }}</p>{% endif %}
+
+          <ul class="item-card-meta">
+            <li><i class="bi bi-geo-alt" aria-hidden="true"></i>
+              {% if item.local %}Prédio {{ item.local.predio }} · {{ item.local.nome }}{% else %}Local aproximado não informado{% endif %}
+            </li>
+            <li><i class="bi bi-calendar3" aria-hidden="true"></i>
+              Encontrado em {{ item.data_hora_encontrado|default:item.data_registro|date:"d/m/Y H:i" }}
+            </li>
+          </ul>
+
+          {% if request.user.is_authenticated and request.user.tipo == 2 %}
+            <a href="{% url 'usuario_abrir_reivindicacao' item.uuid %}" class="btn btn-primary w-100 mt-auto">
+              <i class="bi bi-person-raised-hand" aria-hidden="true"></i> Este item é meu
+            </a>
+          {% else %}
+            <a href="{% url 'login' %}?next={% url 'usuario_abrir_reivindicacao' item.uuid %}&inst={{ instituicao.cnpj|urlencode }}" class="btn btn-primary w-100 mt-auto">
+              <i class="bi bi-person-raised-hand" aria-hidden="true"></i> Este item é meu
+            </a>
+          {% endif %}
+        </div>
+      </article>
+    {% empty %}
+      <div class="fl-empty item-grid-full">
+        <span class="fl-empty-icon" aria-hidden="true"><i class="bi bi-inbox"></i></span>
+        <h2 class="fl-empty-title">Nenhum item encontrado</h2>
+        <p class="fl-empty-text">Não há objetos disponíveis para os filtros selecionados em {{ instituicao.nome }}.</p>
+        {% if predio_filtro or termo_busca or categoria_filtro %}
+          <a href="{% url 'vitrine_publica' instituicao.slug %}" class="btn btn-secondary-custom mt-2">Limpar filtros</a>
+        {% endif %}
+      </div>
+    {% endfor %}
+  </section>
+
+  <div id="vitrineSentinel" class="fl-load-more {% if not has_next %}d-none{% endif %}" role="status">
+    <span class="spinner-border spinner-border-sm" aria-hidden="true"></span> Carregando mais itens…
+  </div>
+
+  {# ---------- Instruções de retirada ---------- #}
+  <section class="info-callout mt-4" aria-labelledby="vt-retirada-titulo">
+    <i class="bi bi-info-circle-fill info-callout-icon" aria-hidden="true"></i>
+    <div>
+      <h2 class="info-callout-title" id="vt-retirada-titulo">Onde e quando retirar o item encontrado</h2>
+      <p><strong>Local de retirada:</strong> Recepção / Setor de Achados e Perdidos — {{ instituicao.endereco }}.</p>
+      <p class="mb-0"><strong>Horário de atendimento:</strong> segunda a sexta-feira, das 08h às 17h.
+        Após clicar em <em>"Este item é meu"</em> e ter sua reivindicação aprovada, compareça com documento oficial com foto.
+        {% if instituicao.telefone %}Dúvidas: {{ instituicao.telefone_formatado }}.{% endif %}
+      </p>
+    </div>
+  </section>
+</div>
+{% endblock %}

@@ -1,0 +1,15 @@
+{% comment %}
+  Busca do cabeçalho do admin (bloco "search"). GET q.
+  Parâmetros: url (action) · q (termo atual) · placeholder ·
+              status (opcional: preservado como campo oculto) ·
+              filtrado (opcional: exibe "limpar" mesmo sem q)
+{% endcomment %}
+<form method="GET" action="{{ url }}" class="topbar-search-form" role="search" data-no-loading>
+  {% if status %}<input type="hidden" name="status" value="{{ status }}">{% endif %}
+  <div class="input-group">
+    <label for="topbarBusca" class="visually-hidden">{{ placeholder|default:"Pesquisar" }}</label>
+    <input type="search" id="topbarBusca" name="q" class="form-control topbar-search-input" placeholder="{{ placeholder|default:'Pesquisar…' }}" value="{{ q }}">
+    {% if q or filtrado %}<a href="{{ url }}" class="btn topbar-search-clear" title="Limpar filtros" aria-label="Limpar filtros"><i class="bi bi-x-lg" aria-hidden="true"></i></a>{% endif %}
+    <button class="btn topbar-search-btn" type="submit" aria-label="Buscar"><i class="bi bi-search" aria-hidden="true"></i></button>
+  </div>
+</form>

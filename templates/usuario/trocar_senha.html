@@ -1,198 +1,44 @@
 {% extends "usuario/base.html" %}
-{% load static %}
+{% comment %}
+  Troca de senha do usuário. Campos: old_password · new_password1 · new_password2
+{% endcomment %}
 
-{% block title %}Trocar Senha{% endblock %}
-
-{% block css %}
-  <link rel="stylesheet" href="{% static 'css/usuario_trocar_senha.css' %}">
-{% endblock %}
+{% block title %}Alterar senha{% endblock %}
+{% block page_id %}trocar-senha{% endblock %}
 
 {% block conteudo %}
-  <div class="usr-pwd-page">
-
-    <!-- Navegação de retorno -->
-    <div class="usr-pwd-topbar">
-      <a href="{% url 'usuario_meu_perfil' %}" class="usr-pwd-back">
-        <i class="bi bi-arrow-left" aria-hidden="true"></i>
-        <span>Voltar para Meu Perfil</span>
-      </a>
+<div class="fl-narrow fl-narrow-sm">
+  <header class="fl-page-header">
+    <div>
+      <ol class="fl-breadcrumb">
+        <li><a href="{% url 'usuario_meu_perfil' %}">Meu perfil</a></li>
+        <li aria-current="page">Senha</li>
+      </ol>
+      <h1 class="fl-page-title">Alterar senha</h1>
+      <p class="fl-page-subtitle">
+        Atualize a senha da conta{% if usuario.email %} <strong>{{ usuario.email }}</strong>{% endif %}{% if instituicao_nome %} em {{ instituicao_nome }}{% endif %}.
+      </p>
     </div>
+  </header>
 
-    <!-- Card principal -->
-    <section class="usr-pwd-card" aria-labelledby="pwdCardTitle">
-      <header class="usr-pwd-header">
-        <div class="usr-pwd-header-icon" aria-hidden="true">
-          <i class="bi bi-shield-lock-fill"></i>
-        </div>
-        <div class="usr-pwd-header-text">
-          <h1 class="usr-pwd-title" id="pwdCardTitle">Alterar senha de acesso</h1>
-          <p class="usr-pwd-subtitle">
-            Atualize a senha da sua conta
-            {% if usuario.email %}<strong>{{ usuario.email }}</strong>{% endif %}
-            {% if instituicao_nome %}em {{ instituicao_nome }}{% endif %}.
-          </p>
-        </div>
-      </header>
+  <form method="post" novalidate id="pwdChangeForm" class="fl-card fl-card-body fl-stack">
+    {% csrf_token %}
 
-      <div class="usr-pwd-body">
-        <form method="post" novalidate class="usr-pwd-form" id="pwdChangeForm">
-          {% csrf_token %}
+    {% if form.non_field_errors %}
+      <div class="alert alert-danger mb-0" role="alert">{{ form.non_field_errors }}</div>
+    {% endif %}
 
-          {% if form.non_field_errors %}
-            <div class="usr-pwd-alert" role="alert">
-              <i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i>
-              <div class="usr-pwd-alert-content">
-                {{ form.non_field_errors }}
-              </div>
-            </div>
-          {% endif %}
+    {% include "partials/_password_field.html" with field=form.old_password label="Senha atual" autocomplete="current-password" placeholder="Digite sua senha atual" icon="bi-key" %}
+    {% include "partials/_password_field.html" with field=form.new_password1 label="Nova senha" placeholder="Crie uma nova senha" describedby="pwdRulesBox" %}
+    {% include "partials/_password_field.html" with field=form.new_password2 label="Confirmar nova senha" placeholder="Repita a nova senha" icon="bi-lock-fill" %}
+    {% include "partials/_password_rules.html" with pwd_input=form.new_password1.auto_id pwd_confirm=form.new_password2.auto_id %}
 
-          <!-- Campo 1: Senha atual -->
-          <div class="usr-pwd-field{% if form.old_password.errors %} usr-pwd-has-error{% endif %}">
-            <label for="id_old_password" class="usr-pwd-label">
-              Senha atual
-              <span class="usr-pwd-required" aria-hidden="true">*</span>
-            </label>
-
-            <div class="usr-pwd-input-group">
-              <i class="bi bi-key usr-pwd-input-icon" aria-hidden="true"></i>
-              <input type="password"
-                     name="old_password"
-                     id="id_old_password"
-                     class="usr-pwd-input"
-                     autocomplete="current-password"
-                     placeholder="Digite sua senha atual"
-                     required
-                     {% if form.old_password.errors %}aria-invalid="true" aria-describedby="oldPasswordErrors"{% endif %}>
-              <button type="button"
-                      class="usr-pwd-toggle"
-                      data-pwd-target="id_old_password"
-                      aria-label="Mostrar senha atual"
-                      aria-controls="id_old_password"
-                      aria-pressed="false">
-                <i class="bi bi-eye" aria-hidden="true"></i>
-              </button>
-            </div>
-
-            {% if form.old_password.errors %}
-              <div class="usr-pwd-errors" id="oldPasswordErrors" role="alert">
-                {{ form.old_password.errors }}
-              </div>
-            {% endif %}
-          </div>
-
-          <!-- Campo 2: Nova senha -->
-          <div class="usr-pwd-field{% if form.new_password1.errors %} usr-pwd-has-error{% endif %}">
-            <label for="id_new_password1" class="usr-pwd-label">
-              Nova senha
-              <span class="usr-pwd-required" aria-hidden="true">*</span>
-            </label>
-
-            <div class="usr-pwd-input-group">
-              <i class="bi bi-lock usr-pwd-input-icon" aria-hidden="true"></i>
-              <input type="password"
-                     name="new_password1"
-                     id="id_new_password1"
-                     class="usr-pwd-input"
-                     autocomplete="new-password"
-                     placeholder="Crie uma nova senha"
-                     required
-                     aria-describedby="pwdRulesBox{% if form.new_password1.errors %} newPassword1Errors{% endif %}"
-                     {% if form.new_password1.errors %}aria-invalid="true"{% endif %}>
-              <button type="button"
-                      class="usr-pwd-toggle"
-                      data-pwd-target="id_new_password1"
-                      aria-label="Mostrar nova senha"
-                      aria-controls="id_new_password1"
-                      aria-pressed="false">
-                <i class="bi bi-eye" aria-hidden="true"></i>
-              </button>
-            </div>
-
-            {% if form.new_password1.errors %}
-              <div class="usr-pwd-errors" id="newPassword1Errors" role="alert">
-                {{ form.new_password1.errors }}
-              </div>
-            {% endif %}
-
-            <!-- Indicador de requisitos da nova senha -->
-            <div class="usr-pwd-rules" id="pwdRulesBox" aria-live="polite">
-              <span class="usr-pwd-rules-title">Requisitos da nova senha</span>
-              <ul class="usr-pwd-rules-list">
-                <li class="usr-pwd-rule" data-pwd-rule="min-length">
-                  <i class="bi bi-circle" aria-hidden="true"></i>
-                  <span>Mínimo de 8 caracteres</span>
-                </li>
-                <li class="usr-pwd-rule" data-pwd-rule="not-numeric">
-                  <i class="bi bi-circle" aria-hidden="true"></i>
-                  <span>Não pode ser inteiramente numérica</span>
-                </li>
-                <li class="usr-pwd-rule" data-pwd-rule="match">
-                  <i class="bi bi-circle" aria-hidden="true"></i>
-                  <span>Confirmação idêntica à nova senha</span>
-                </li>
-              </ul>
-            </div>
-          </div>
-
-          <!-- Campo 3: Confirmar nova senha -->
-          <div class="usr-pwd-field{% if form.new_password2.errors %} usr-pwd-has-error{% endif %}">
-            <label for="id_new_password2" class="usr-pwd-label">
-              Confirmar nova senha
-              <span class="usr-pwd-required" aria-hidden="true">*</span>
-            </label>
-
-            <div class="usr-pwd-input-group">
-              <i class="bi bi-lock-fill usr-pwd-input-icon" aria-hidden="true"></i>
-              <input type="password"
-                     name="new_password2"
-                     id="id_new_password2"
-                     class="usr-pwd-input"
-                     autocomplete="new-password"
-                     placeholder="Repita a nova senha"
-                     required
-                     {% if form.new_password2.errors %}aria-invalid="true" aria-describedby="newPassword2Errors"{% endif %}>
-              <button type="button"
-                      class="usr-pwd-toggle"
-                      data-pwd-target="id_new_password2"
-                      aria-label="Mostrar confirmação da nova senha"
-                      aria-controls="id_new_password2"
-                      aria-pressed="false">
-                <i class="bi bi-eye" aria-hidden="true"></i>
-              </button>
-            </div>
-
-            {% if form.new_password2.errors %}
-              <div class="usr-pwd-errors" id="newPassword2Errors" role="alert">
-                {{ form.new_password2.errors }}
-              </div>
-            {% endif %}
-          </div>
-
-          <!-- Ações do formulário -->
-          <div class="usr-pwd-actions">
-            <a href="{% url 'usuario_meu_perfil' %}" class="usr-pwd-btn usr-pwd-btn-cancel">
-              Cancelar
-            </a>
-
-            <button type="submit" class="usr-pwd-btn usr-pwd-btn-submit" id="pwdSubmitBtn">
-              <span class="usr-pwd-btn-label">
-                <i class="bi bi-check2-circle" aria-hidden="true"></i>
-                <span>Salvar nova senha</span>
-              </span>
-              <span class="usr-pwd-btn-loading usr-pwd-hidden" aria-hidden="true">
-                <span class="spinner-border spinner-border-sm" role="status"></span>
-                <span>Salvando...</span>
-              </span>
-            </button>
-          </div>
-        </form>
-      </div>
-    </section>
-
-  </div>
-{% endblock %}
-
-{% block js %}
-  <script src="{% static 'js/usuario_trocar_senha.js' %}"></script>
+    <div class="fl-form-actions mt-2">
+      <a href="{% url 'usuario_meu_perfil' %}" class="btn btn-secondary-custom">Cancelar</a>
+      <button type="submit" class="btn btn-primary" id="pwdSubmitBtn">
+        <i class="bi bi-check2-circle" aria-hidden="true"></i> Salvar nova senha
+      </button>
+    </div>
+  </form>
+</div>
 {% endblock %}

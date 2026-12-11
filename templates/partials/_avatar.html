@@ -1,0 +1,13 @@
+{% comment %}
+  Avatar do usuário logado: foto da sessão/perfil ou inicial do nome.
+  Parâmetro opcional: avatar_class (ex.: "fl-avatar-lg").
+{% endcomment %}
+<span class="fl-avatar {{ avatar_class }}" aria-hidden="true">
+  {% if request.session.foto_url %}
+    <img src="{{ request.session.foto_url }}" alt="">
+  {% elif request.user.foto %}
+    <img src="{{ request.user.foto.url }}" alt="">
+  {% else %}
+    {{ request.session.primeiro_nome|default:request.user.primeiro_nome|default:request.user.username|default:"U"|slice:":1" }}
+  {% endif %}
+</span>

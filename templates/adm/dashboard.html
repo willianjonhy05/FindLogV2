@@ -1,160 +1,53 @@
 {% extends "adm/base.html" %}
-{% load static %}
+{% comment %}Painel administrativo: totais do sistema com atalho para cada cadastro.{% endcomment %}
 
-{% block title %}
-Dashboard
-{% endblock %}
+{% block title %}Dashboard{% endblock %}
+{% block page_id %}adm-dashboard{% endblock %}
 
 {% block content %}
-<div class="container-fluid px-0">
+<header class="fl-page-header">
+  <div>
+    <h1 class="fl-page-title">Bem-vindo ao FindLog</h1>
+    <p class="fl-page-subtitle">Resumo geral do sistema de achados e perdidos.</p>
+  </div>
+  <span class="status-badge status-outro has-icon"><i class="bi bi-shield-check" aria-hidden="true"></i> Painel administrativo</span>
+</header>
 
-    <!-- CARTÃO DE BOAS-VINDAS -->
-    <div class="row mb-4">
-        <div class="col-12">
-            <div class="welcome-card d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
-                <div>
-                    <h1 class="welcome-title">Bem-vindo ao FindLog!</h1>
-                    <p class="welcome-subtitle">Aqui está um resumo geral do sistema de localização e logística.</p>
-                </div>
-                <div>
-                    <span class="welcome-badge">
-                        <i class="bi bi-calendar-event me-1"></i> Painel Administrativo
-                    </span>
-                </div> 
-            </div>
-        </div>
-    </div>
+<section class="stat-grid" aria-label="Totais do sistema">
+  <a href="{% url 'lista_instituicoes' %}" class="fl-card fl-stat fl-card-interactive">
+    <span class="fl-stat-icon is-blue" aria-hidden="true"><i class="bi bi-building"></i></span>
+    <div><p class="fl-stat-value">{{ total_instituicoes }}</p><p class="fl-stat-label">Instituições</p></div>
+  </a>
+  <a href="{% url 'lista_salas' %}" class="fl-card fl-stat fl-card-interactive">
+    <span class="fl-stat-icon is-slate" aria-hidden="true"><i class="bi bi-door-closed"></i></span>
+    <div><p class="fl-stat-value">{{ total_salas }}</p><p class="fl-stat-label">Salas</p></div>
+  </a>
+  <a href="{% url 'lista_usuarios' %}" class="fl-card fl-stat fl-card-interactive">
+    <span class="fl-stat-icon is-green" aria-hidden="true"><i class="bi bi-people"></i></span>
+    <div><p class="fl-stat-value">{{ total_usuarios }}</p><p class="fl-stat-label">Usuários</p></div>
+  </a>
+  <a href="{% url 'lista_itens' %}" class="fl-card fl-stat fl-card-interactive">
+    <span class="fl-stat-icon is-amber" aria-hidden="true"><i class="bi bi-box-seam"></i></span>
+    <div><p class="fl-stat-value">{{ total_itens }}</p><p class="fl-stat-label">Itens cadastrados</p></div>
+  </a>
+  <a href="{% url 'lista_categorias' %}" class="fl-card fl-stat fl-card-interactive">
+    <span class="fl-stat-icon is-blue" aria-hidden="true"><i class="bi bi-bookmarks"></i></span>
+    <div><p class="fl-stat-value">{{ total_categorias }}</p><p class="fl-stat-label">Categorias</p></div>
+  </a>
+  <a href="{% url 'lista_contatos' %}" class="fl-card fl-stat fl-card-interactive">
+    <span class="fl-stat-icon is-red" aria-hidden="true"><i class="bi bi-envelope"></i></span>
+    <div><p class="fl-stat-value">{{ total_contatos }}</p><p class="fl-stat-label">Mensagens de contato</p></div>
+  </a>
+</section>
 
-    <!-- CARDS DE ESTATÍSTICAS -->
-    <div class="row g-4 mb-4">
-        
-        <!-- Salas (Azul Médio) -->
-        <div class="col-12 col-sm-6 col-xl-4">
-            <div class="card stat-card stat-card--blue p-4">
-                <div class="d-flex align-items-center justify-content-between">
-                    <div>
-                        <span class="stat-label">Salas</span>
-                        <h2 class="stat-value">{{ total_salas }}</h2>
-                    </div>
-                    <div class="stat-icon">
-                        <i class="bi bi-door-closed"></i>
-                    </div>
-                </div>
-                <div class="stat-footer">
-                    <a href="#" class="stat-link">
-                        <span>Ver salas</span>
-                        <i class="bi bi-arrow-right"></i>
-                    </a>
-                </div>
-            </div>
-        </div>
-
-        <!-- Usuários (Azul Escuro) -->
-        <div class="col-12 col-sm-6 col-xl-4">
-            <div class="card stat-card stat-card--navy p-4">
-                <div class="d-flex align-items-center justify-content-between">
-                    <div>
-                        <span class="stat-label">Usuários</span>
-                        <h2 class="stat-value">{{ total_usuarios }}</h2>
-                    </div>
-                    <div class="stat-icon">
-                        <i class="bi bi-people"></i>
-                    </div>
-                </div>
-                <div class="stat-footer">
-                    <a href="#" class="stat-link">
-                        <span>Ver usuários</span>
-                        <i class="bi bi-arrow-right"></i>
-                    </a>
-                </div>
-            </div>
-        </div>
-
-        <!-- Itens Cadastrados (Laranja Destaque - Principal do FindLog) -->
-        <div class="col-12 col-sm-6 col-xl-4">
-            <div class="card stat-card stat-card--orange p-4">
-                <div class="d-flex align-items-center justify-content-between">
-                    <div>
-                        <span class="stat-label">Itens Cadastrados</span>
-                        <h2 class="stat-value">{{ total_itens }}</h2>
-                    </div>
-                    <div class="stat-icon">
-                        <i class="bi bi-box-seam"></i>
-                    </div>
-                </div>
-                <div class="stat-footer">
-                    <a href="#" class="stat-link">
-                        <span>Ver itens</span>
-                        <i class="bi bi-arrow-right"></i>
-                    </a>
-                </div>
-            </div>
-        </div>
-
-        <!-- Instituições (Azul Médio) -->
-        <div class="col-12 col-sm-6 col-xl-4">
-            <div class="card stat-card stat-card--blue p-4">
-                <div class="d-flex align-items-center justify-content-between">
-                    <div>
-                        <span class="stat-label">Instituições</span>
-                        <h2 class="stat-value">{{ total_instituicoes }}</h2>
-                    </div>
-                    <div class="stat-icon">
-                        <i class="bi bi-building"></i>
-                    </div>
-                </div>
-                <div class="stat-footer">
-                    <a href="#" class="stat-link">
-                        <span>Ver instituições</span>
-                        <i class="bi bi-arrow-right"></i>
-                    </a>
-                </div>
-            </div>
-        </div>
-
-        <!-- Categorias (Laranja Destaque) -->
-        <div class="col-12 col-sm-6 col-xl-4">
-            <div class="card stat-card stat-card--orange p-4">
-                <div class="d-flex align-items-center justify-content-between">
-                    <div>
-                        <span class="stat-label">Categorias</span>
-                        <h2 class="stat-value">{{ total_categorias }}</h2>
-                    </div>
-                    <div class="stat-icon">
-                        <i class="bi bi-bookmarks"></i>
-                    </div>
-                </div>
-                <div class="stat-footer">
-                    <a href="#" class="stat-link">
-                        <span>Ver categorias</span>
-                        <i class="bi bi-arrow-right"></i>
-                    </a>
-                </div>
-            </div>
-        </div>
-
-        <!-- Contato / Mensagens (Azul Escuro) -->
-        <div class="col-12 col-sm-6 col-xl-4">
-            <div class="card stat-card stat-card--navy p-4">
-                <div class="d-flex align-items-center justify-content-between">
-                    <div>
-                        <span class="stat-label">Mensagens</span>
-                        <h2 class="stat-value">{{ total_contatos }}</h2>
-                    </div>
-                    <div class="stat-icon">
-                        <i class="bi bi-envelope"></i>
-                    </div>
-                </div>
-                <div class="stat-footer">
-                    <a href="#" class="stat-link">
-                        <span>Ver mensagens</span>
-                        <i class="bi bi-arrow-right"></i>
-                    </a>
-                </div>
-            </div>
-        </div>
-
-    </div>
-
-</div>
+<section class="fl-card" aria-labelledby="atalhosAdmTitulo">
+  <header class="fl-card-header"><h2 class="fl-card-title" id="atalhosAdmTitulo">Ações rápidas</h2></header>
+  <nav class="quick-links quick-links-grid">
+    <a href="{% url 'nova_instituicao' %}" class="quick-link"><i class="bi bi-building-add" aria-hidden="true"></i><span>Nova instituição</span><i class="bi bi-chevron-right" aria-hidden="true"></i></a>
+    <a href="{% url 'nova_sala' %}" class="quick-link"><i class="bi bi-door-open" aria-hidden="true"></i><span>Nova sala</span><i class="bi bi-chevron-right" aria-hidden="true"></i></a>
+    <a href="{% url 'nova_categoria' %}" class="quick-link"><i class="bi bi-bookmark-plus" aria-hidden="true"></i><span>Nova categoria</span><i class="bi bi-chevron-right" aria-hidden="true"></i></a>
+    <a href="{% url 'novo_usuario' %}" class="quick-link"><i class="bi bi-person-plus" aria-hidden="true"></i><span>Novo usuário</span><i class="bi bi-chevron-right" aria-hidden="true"></i></a>
+    <a href="{% url 'lista_reivindicacoes' %}" class="quick-link"><i class="bi bi-inboxes" aria-hidden="true"></i><span>Reivindicações</span><i class="bi bi-chevron-right" aria-hidden="true"></i></a>
+  </nav>
+</section>
 {% endblock %}

@@ -1,0 +1,1696 @@
+/* ==========================================================================
+   FINDLOG — MAIN.CSS
+   --------------------------------------------------------------------------
+   Estilos globais da aplicação. Depende de tokens.css (variáveis) e é
+   carregado depois do Bootstrap 5.3.
+
+   Sumário
+     1. Base e acessibilidade
+     2. Shell da aplicação (fl-*): cabeçalho, sidebar, conteúdo, rodapé,
+        navegação inferior móvel
+     3. Mensagens do Django (toasts)
+     4. Componentes: cabeçalho de página, cards, botões, formulários,
+        badges de status, tabelas responsivas, estados vazios,
+        paginação, modais, dropdowns, avatares, carregamento
+     5. Utilitários
+     6. Movimento reduzido e impressão
+
+   Convenções
+     • Classes estruturais do shell usam o prefixo `fl-` para não colidir
+       com o CSS legado durante a migração.
+     • Componentes compartilhados mantêm os nomes já usados nos templates
+       (btn-primary-custom, empty-state, badge-status…) para que a migração
+       das páginas seja incremental.
+   ========================================================================== */
+
+
+/* ==========================================================================
+   1. BASE E ACESSIBILIDADE
+   ========================================================================== */
+html {
+  -webkit-text-size-adjust: 100%;
+  scroll-padding-top: calc(var(--header-height) + var(--space-4));
+}
+
+body {
+  font-family: var(--font-sans);
+  font-size: var(--text-base);
+  line-height: var(--leading-normal);
+  color: var(--color-text);
+  background-color: var(--color-bg);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+h1, h2, h3, h4, h5, h6,
+.h1, .h2, .h3, .h4, .h5, .h6 {
+  font-family: var(--font-display);
+  font-weight: 700;
+  line-height: var(--leading-tight);
+  letter-spacing: -0.015em;
+  color: var(--color-text);
+}
+
+a {
+  color: var(--color-link);
+  text-underline-offset: 0.18em;
+}
+
+a:hover {
+  color: var(--color-primary-hover);
+}
+
+::selection {
+  background: var(--laranja-suave-borda);
+  color: var(--color-text);
+}
+
+/* Foco visível consistente para navegação por teclado */
+:focus-visible {
+  outline: 2px solid var(--laranja-foco);
+  outline-offset: 2px;
+}
+
+.btn:focus-visible,
+.form-control:focus-visible,
+.form-select:focus-visible,
+.form-check-input:focus-visible {
+  outline: none;
+}
+
+/* Link "Pular para o conteúdo" — visível apenas ao receber foco */
+.fl-skip-link {
+  position: absolute;
+  top: var(--space-2);
+  left: var(--space-2);
+  z-index: calc(var(--z-toast) + 1);
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-sm);
+  background: var(--azul-escuro);
+  color: #FFFFFF;
+  font-weight: 600;
+  text-decoration: none;
+  transform: translateY(-200%);
+  transition: transform var(--duration) var(--ease);
+}
+
+.fl-skip-link:focus {
+  color: #FFFFFF;
+  transform: translateY(0);
+}
+
+
+/* ==========================================================================
+   2. SHELL DA APLICAÇÃO
+   --------------------------------------------------------------------------
+   <body class="fl-app fl-layout-sidebar | fl-layout-topbar">
+     .fl-header      → barra superior (sticky)
+     .fl-sidebar     → navegação lateral (fixa no desktop, gaveta no mobile)
+     .fl-main        → área de conteúdo
+     .fl-footer      → rodapé discreto
+     .fl-bottomnav   → navegação inferior (apenas mobile)
+   ========================================================================== */
+.fl-app {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+
+/* ---------- 2.1 Marca ---------------------------------------------------- */
+.fl-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  color: inherit;
+  text-decoration: none;
+  flex-shrink: 0;
+}
+
+.fl-brand:hover {
+  color: inherit;
+}
+
+.fl-brand-mark {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-sm);
+  background: var(--laranja-destaque);
+  color: #FFFFFF;
+  font-size: 1.05rem;
+  box-shadow: 0 4px 10px rgba(255, 98, 0, 0.28);
+}
+
+.fl-brand-text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.1;
+}
+
+.fl-brand-name {
+  font-family: var(--font-display);
+  font-size: 1.2rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.fl-brand-name span {
+  color: var(--laranja-destaque);
+}
+
+.fl-brand-role {
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  opacity: 0.72;
+}
+
+/* ---------- 2.2 Cabeçalho ------------------------------------------------ */
+.fl-header {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-sticky);
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  height: var(--header-height);
+  padding: 0 var(--space-4);
+  background: rgba(255, 255, 255, 0.92);
+  border-bottom: 1px solid var(--color-border);
+  backdrop-filter: saturate(180%) blur(10px);
+  -webkit-backdrop-filter: saturate(180%) blur(10px);
+}
+
+.fl-header-search {
+  flex: 1 1 auto;
+  max-width: 440px;
+  min-width: 0;
+}
+
+.fl-header-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-left: auto;
+}
+
+/* Busca no cabeçalho (bloco `search` das listagens).
+   Desktop: inline. Mobile: linha expansível abaixo do cabeçalho, aberta
+   pelo botão .fl-search-toggle — que só aparece se houver um formulário. */
+.fl-search-toggle {
+  display: none !important;
+}
+
+.fl-header:has(.fl-header-search form) .fl-search-toggle {
+  display: inline-grid !important;
+}
+
+@media (max-width: 767.98px) {
+  .fl-header-search {
+    position: absolute;
+    top: 100%;
+    right: 0;
+    left: 0;
+    max-width: none;
+    padding: var(--space-3) var(--space-4);
+    border-bottom: 1px solid var(--color-border);
+    background: var(--color-surface);
+    box-shadow: var(--shadow-md);
+    display: none;
+  }
+
+  .fl-header-search.is-open {
+    display: block;
+  }
+}
+
+@media (min-width: 768px) {
+  .fl-header:has(.fl-header-search form) .fl-search-toggle {
+    display: none !important;
+  }
+}
+
+.fl-header .topbar-search-form .input-group {
+  align-items: center;
+  padding: 2px 4px 2px 6px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-muted);
+  transition: border-color var(--duration-fast) var(--ease), box-shadow var(--duration-fast) var(--ease), background-color var(--duration-fast) var(--ease);
+}
+
+.fl-header .topbar-search-form .input-group:focus-within {
+  border-color: var(--laranja-foco);
+  background: var(--color-surface);
+  box-shadow: var(--focus-ring);
+}
+
+.fl-header .topbar-search-input {
+  min-height: 36px;
+  border: 0 !important;
+  background: transparent !important;
+  color: var(--color-text) !important;
+  box-shadow: none !important;
+}
+
+.fl-header .topbar-search-input::placeholder {
+  color: var(--color-text-subtle);
+}
+
+.fl-header .topbar-search-btn,
+.fl-header .topbar-search-clear {
+  --bs-btn-padding-x: 0.6rem;
+  border: 0 !important;
+  border-radius: var(--radius-pill) !important;
+  background: transparent !important;
+  color: var(--color-text-subtle) !important;
+}
+
+.fl-header .topbar-search-btn:hover,
+.fl-header .topbar-search-clear:hover {
+  color: var(--laranja-acao) !important;
+}
+
+/* Botão de ícone (hambúrguer, ações rápidas) */
+.fl-icon-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-muted);
+  font-size: 1.25rem;
+  transition: background-color var(--duration-fast) var(--ease), color var(--duration-fast) var(--ease);
+}
+
+.fl-icon-btn:hover {
+  background: var(--color-surface-muted);
+  color: var(--color-text);
+}
+
+/* Menu do usuário (avatar + nome) */
+.fl-user-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-2) var(--space-1) var(--space-1);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-size: var(--text-sm);
+  transition: border-color var(--duration-fast) var(--ease), box-shadow var(--duration-fast) var(--ease);
+}
+
+.fl-user-btn:hover {
+  border-color: var(--color-border-strong);
+  box-shadow: var(--shadow-xs);
+}
+
+.fl-user-btn .bi-chevron-down {
+  font-size: 0.7rem;
+  color: var(--color-text-subtle);
+}
+
+.fl-user-meta {
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+  line-height: 1.15;
+  max-width: 160px;
+}
+
+.fl-user-name {
+  overflow: hidden;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.fl-user-role {
+  font-size: var(--text-xs);
+  color: var(--color-text-subtle);
+}
+
+/* Navegação horizontal (layout topbar — usuário final) */
+.fl-topnav {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin: 0 auto;
+}
+
+.fl-topnav-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  text-decoration: none;
+  transition: background-color var(--duration-fast) var(--ease), color var(--duration-fast) var(--ease);
+}
+
+.fl-topnav-link:hover {
+  background: var(--color-surface-muted);
+  color: var(--color-text);
+}
+
+.fl-topnav-link.active {
+  background: var(--laranja-suave);
+  color: var(--laranja-acao-hover);
+}
+
+/* ---------- 2.3 Sidebar -------------------------------------------------- */
+.fl-sidebar {
+  position: fixed;
+  inset: 0 auto 0 0;
+  z-index: var(--z-drawer);
+  display: flex;
+  flex-direction: column;
+  width: var(--sidebar-width);
+  max-width: 86vw;
+  background: var(--azul-escuro);
+  color: rgba(255, 255, 255, 0.92);
+  transform: translateX(-100%);
+  transition: transform var(--duration) var(--ease), visibility var(--duration);
+  visibility: hidden;
+}
+
+.fl-sidebar.is-open {
+  transform: translateX(0);
+  visibility: visible;
+  box-shadow: var(--shadow-lg);
+}
+
+.fl-sidebar-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: var(--header-height);
+  padding: 0 var(--space-4) 0 var(--space-5);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  color: #FFFFFF;
+}
+
+.fl-sidebar-head .fl-icon-btn {
+  color: rgba(255, 255, 255, 0.8);
+}
+
+.fl-sidebar-head .fl-icon-btn:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: #FFFFFF;
+}
+
+.fl-sidebar-body {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  padding: var(--space-4) var(--space-3);
+  overscroll-behavior: contain;
+}
+
+.fl-nav-label {
+  display: block;
+  margin: var(--space-4) var(--space-3) var(--space-2);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.5);
+}
+
+.fl-nav-label:first-child {
+  margin-top: 0;
+}
+
+.fl-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fl-nav-link {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  padding: 0.6rem var(--space-3);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: rgba(255, 255, 255, 0.78);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  text-align: left;
+  text-decoration: none;
+  transition: background-color var(--duration-fast) var(--ease), color var(--duration-fast) var(--ease);
+}
+
+.fl-nav-link i {
+  width: 1.25rem;
+  font-size: 1.05rem;
+  text-align: center;
+  color: rgba(255, 255, 255, 0.6);
+  transition: color var(--duration-fast) var(--ease);
+}
+
+.fl-nav-link:hover {
+  background: rgba(255, 255, 255, 0.07);
+  color: #FFFFFF;
+}
+
+.fl-nav-link:hover i {
+  color: #FFFFFF;
+}
+
+.fl-nav-link.active {
+  background: rgba(255, 98, 0, 0.14);
+  color: #FFFFFF;
+  font-weight: 600;
+}
+
+.fl-nav-link.active::before {
+  content: "";
+  position: absolute;
+  top: 8px;
+  bottom: 8px;
+  left: 0;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--laranja-destaque);
+}
+
+.fl-nav-link.active i {
+  color: var(--laranja-destaque);
+}
+
+.fl-nav-link:focus-visible {
+  outline: 2px solid var(--laranja-foco);
+  outline-offset: -2px;
+}
+
+.fl-sidebar-foot {
+  padding: var(--space-3);
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.fl-sidebar-foot .fl-nav-link:hover {
+  background: rgba(239, 68, 68, 0.14);
+}
+
+/* Fundo escurecido da gaveta móvel */
+.fl-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: calc(var(--z-drawer) - 1);
+  background: rgba(15, 23, 42, 0.5);
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity var(--duration) var(--ease), visibility var(--duration);
+}
+
+.fl-backdrop.is-open {
+  opacity: 1;
+  visibility: visible;
+}
+
+body.fl-drawer-open {
+  overflow: hidden;
+}
+
+/* ---------- 2.4 Conteúdo e rodapé ---------------------------------------- */
+.fl-main {
+  flex: 1 0 auto;
+  width: 100%;
+  min-width: 0;
+}
+
+/* Recebe foco pelo link "Pular para o conteúdo" — sem contorno visual */
+.fl-main:focus {
+  outline: none;
+}
+
+.fl-content {
+  width: 100%;
+  max-width: var(--content-max);
+  margin: 0 auto;
+  padding: var(--space-5) var(--space-4) var(--space-8);
+}
+
+.fl-footer {
+  flex-shrink: 0;
+  padding: var(--space-5) var(--space-4);
+  border-top: 1px solid var(--color-border);
+  color: var(--color-text-subtle);
+  font-size: var(--text-xs);
+  text-align: center;
+}
+
+.fl-footer p {
+  margin: 0;
+}
+
+.fl-footer a {
+  color: var(--color-text-muted);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.fl-footer a:hover {
+  color: var(--color-link);
+  text-decoration: underline;
+}
+
+/* ---------- 2.5 Navegação inferior (mobile) ------------------------------ */
+.fl-bottomnav {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: var(--z-sticky);
+  display: flex;
+  align-items: stretch;
+  justify-content: space-around;
+  height: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom, 0px));
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  background: rgba(255, 255, 255, 0.96);
+  border-top: 1px solid var(--color-border);
+  box-shadow: 0 -4px 16px rgba(15, 23, 42, 0.05);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+.fl-bottomnav form {
+  display: flex;
+  flex: 1 1 0;
+  margin: 0;
+}
+
+.fl-bottomnav-item {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-width: 0;
+  padding: var(--space-1);
+  border: 0;
+  background: transparent;
+  color: var(--color-text-subtle);
+  font-size: 0.68rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.fl-bottomnav-item i {
+  font-size: 1.25rem;
+  line-height: 1;
+}
+
+.fl-bottomnav-item span {
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.fl-bottomnav-item.active,
+.fl-bottomnav-item:hover {
+  color: var(--laranja-acao);
+}
+
+/* Ação central (ex.: cadastrar item) */
+.fl-bottomnav-action {
+  display: grid;
+  place-items: center;
+  align-self: center;
+  flex: 0 0 auto;
+  width: 52px;
+  height: 52px;
+  margin-top: -22px;
+  border: 4px solid var(--color-bg);
+  border-radius: 50%;
+  background: var(--laranja-acao);
+  color: #FFFFFF;
+  font-size: 1.4rem;
+  box-shadow: 0 8px 18px rgba(194, 78, 0, 0.35);
+  text-decoration: none;
+  transition: transform var(--duration-fast) var(--ease), background-color var(--duration-fast) var(--ease);
+}
+
+.fl-bottomnav-action:hover {
+  background: var(--laranja-acao-hover);
+  color: #FFFFFF;
+  transform: translateY(-2px);
+}
+
+/* Espaço reservado para a barra inferior não cobrir o conteúdo */
+.fl-has-bottomnav .fl-main {
+  padding-bottom: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom, 0px));
+}
+
+.fl-has-bottomnav .fl-footer {
+  margin-bottom: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom, 0px));
+}
+
+/* ---------- 2.6 Breakpoints do shell ------------------------------------- */
+@media (min-width: 576px) {
+  .fl-content {
+    padding: var(--space-6) var(--space-6) var(--space-10);
+  }
+}
+
+@media (min-width: 992px) {
+  .fl-header {
+    padding: 0 var(--space-6);
+  }
+
+  /* Layout com sidebar fixa (administração e servidor) */
+  .fl-layout-sidebar .fl-sidebar {
+    transform: none;
+    visibility: visible;
+    box-shadow: none;
+  }
+
+  .fl-layout-sidebar .fl-header,
+  .fl-layout-sidebar .fl-main,
+  .fl-layout-sidebar .fl-footer {
+    margin-left: var(--sidebar-width);
+    width: auto;
+  }
+
+  .fl-layout-sidebar .fl-backdrop,
+  .fl-layout-sidebar [data-fl-drawer-close] {
+    display: none;
+  }
+
+  .fl-has-bottomnav .fl-main {
+    padding-bottom: 0;
+  }
+
+  .fl-has-bottomnav .fl-footer {
+    margin-bottom: 0;
+  }
+
+  .fl-content {
+    padding: var(--space-8) var(--space-8) var(--space-12);
+  }
+}
+
+
+/* ==========================================================================
+   3. MENSAGENS DO DJANGO (toasts)
+   ========================================================================== */
+.fl-toasts {
+  position: fixed;
+  top: calc(var(--header-height) + var(--space-3));
+  right: var(--space-3);
+  left: var(--space-3);
+  z-index: var(--z-toast);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  pointer-events: none;
+}
+
+@media (min-width: 576px) {
+  .fl-toasts {
+    left: auto;
+    width: 380px;
+  }
+}
+
+.fl-toast {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  margin: 0;
+  padding: var(--space-3) var(--space-3) var(--space-3) var(--space-4);
+  border: 1px solid var(--color-border);
+  border-left: 4px solid var(--cor-info);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-size: var(--text-sm);
+  box-shadow: var(--shadow-lg);
+  pointer-events: auto;
+  animation: fl-toast-in var(--duration) var(--ease) both;
+}
+
+.fl-toast-icon {
+  flex-shrink: 0;
+  font-size: 1.15rem;
+  line-height: 1.3;
+  color: var(--cor-info);
+}
+
+.fl-toast-body {
+  flex: 1 1 auto;
+  padding-top: 1px;
+}
+
+.fl-toast .btn-close {
+  flex-shrink: 0;
+  margin-left: auto;
+  padding: var(--space-2);
+  font-size: 0.65rem;
+}
+
+.fl-toast-success { border-left-color: var(--cor-sucesso); }
+.fl-toast-success .fl-toast-icon { color: var(--cor-sucesso); }
+.fl-toast-warning { border-left-color: var(--cor-aviso); }
+.fl-toast-warning .fl-toast-icon { color: var(--cor-aviso); }
+.fl-toast-danger,
+.fl-toast-error { border-left-color: var(--cor-erro); }
+.fl-toast-danger .fl-toast-icon,
+.fl-toast-error .fl-toast-icon { color: var(--cor-erro); }
+
+.fl-toast.is-leaving {
+  animation: fl-toast-out var(--duration) var(--ease) both;
+}
+
+@keyframes fl-toast-in {
+  from { opacity: 0; transform: translateY(-8px) scale(0.98); }
+  to   { opacity: 1; transform: none; }
+}
+
+@keyframes fl-toast-out {
+  to { opacity: 0; transform: translateX(16px); }
+}
+
+
+/* ==========================================================================
+   4. COMPONENTES
+   ========================================================================== */
+
+/* ---------- 4.1 Cabeçalho de página -------------------------------------- */
+.fl-page-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-4);
+  margin-bottom: var(--space-6);
+}
+
+.fl-page-title {
+  margin: 0;
+  font-size: var(--text-2xl);
+}
+
+.fl-page-subtitle {
+  margin: var(--space-1) 0 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+.fl-page-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.fl-breadcrumb {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-2);
+  padding: 0;
+  list-style: none;
+  color: var(--color-text-subtle);
+  font-size: var(--text-xs);
+}
+
+.fl-breadcrumb li + li::before {
+  content: "/";
+  margin-right: var(--space-2);
+  color: var(--color-border-strong);
+}
+
+.fl-breadcrumb a {
+  color: var(--color-text-muted);
+  text-decoration: none;
+}
+
+.fl-breadcrumb a:hover {
+  color: var(--color-link);
+}
+
+@media (min-width: 768px) {
+  .fl-page-title {
+    font-size: var(--text-3xl);
+  }
+}
+
+/* ---------- 4.2 Cards ---------------------------------------------------- */
+.fl-card {
+  position: relative;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.fl-card-body {
+  padding: var(--space-5);
+}
+
+.fl-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-5);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.fl-card-title {
+  margin: 0;
+  font-size: var(--text-lg);
+}
+
+.fl-card-footer {
+  padding: var(--space-4) var(--space-5);
+  border-top: 1px solid var(--color-border);
+  background: var(--color-surface-muted);
+  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+}
+
+.fl-card-interactive {
+  transition: box-shadow var(--duration) var(--ease), transform var(--duration) var(--ease), border-color var(--duration) var(--ease);
+}
+
+.fl-card-interactive:hover {
+  border-color: var(--color-border-strong);
+  box-shadow: var(--shadow-md);
+  transform: translateY(-2px);
+}
+
+/* Indicador numérico (dashboard) */
+.fl-stat {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-5);
+}
+
+.fl-stat-icon {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 48px;
+  height: 48px;
+  border-radius: var(--radius-md);
+  background: var(--laranja-suave);
+  color: var(--laranja-acao);
+  font-size: 1.35rem;
+}
+
+.fl-stat-value {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-2xl);
+  font-weight: 800;
+  line-height: 1.1;
+}
+
+.fl-stat-label {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--text-sm);
+}
+
+/* ---------- 4.3 Botões --------------------------------------------------- */
+.btn {
+  --bs-btn-font-weight: 600;
+  --bs-btn-border-radius: var(--radius-sm);
+  --bs-btn-padding-y: 0.55rem;
+  --bs-btn-padding-x: 1rem;
+  --bs-btn-font-size: var(--text-sm);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  transition: background-color var(--duration-fast) var(--ease), border-color var(--duration-fast) var(--ease),
+              color var(--duration-fast) var(--ease), box-shadow var(--duration-fast) var(--ease),
+              transform var(--duration-fast) var(--ease);
+}
+
+.btn:active {
+  transform: translateY(1px);
+}
+
+.btn-sm {
+  --bs-btn-padding-y: 0.35rem;
+  --bs-btn-padding-x: 0.7rem;
+  --bs-btn-font-size: var(--text-xs);
+}
+
+.btn-lg {
+  --bs-btn-padding-y: 0.75rem;
+  --bs-btn-padding-x: 1.4rem;
+  --bs-btn-font-size: var(--text-base);
+}
+
+/* Primário (cor da marca em tom acessível) */
+.btn-primary,
+.btn-primary-custom {
+  --bs-btn-color: #FFFFFF;
+  --bs-btn-bg: var(--laranja-acao);
+  --bs-btn-border-color: var(--laranja-acao);
+  --bs-btn-hover-color: #FFFFFF;
+  --bs-btn-hover-bg: var(--laranja-acao-hover);
+  --bs-btn-hover-border-color: var(--laranja-acao-hover);
+  --bs-btn-active-color: #FFFFFF;
+  --bs-btn-active-bg: var(--laranja-acao-hover);
+  --bs-btn-active-border-color: var(--laranja-acao-hover);
+  --bs-btn-disabled-color: #FFFFFF;
+  --bs-btn-disabled-bg: var(--laranja-acao);
+  --bs-btn-disabled-border-color: var(--laranja-acao);
+  --bs-btn-focus-shadow-rgb: 255, 140, 0;
+  box-shadow: 0 1px 2px rgba(194, 78, 0, 0.25);
+}
+
+/* Secundário (superfície neutra com borda) */
+.btn-secondary-custom,
+.btn-outline-custom {
+  --bs-btn-color: var(--color-text);
+  --bs-btn-bg: var(--color-surface);
+  --bs-btn-border-color: var(--color-border-strong);
+  --bs-btn-hover-color: var(--color-text);
+  --bs-btn-hover-bg: var(--color-surface-muted);
+  --bs-btn-hover-border-color: var(--slate-400);
+  --bs-btn-active-color: var(--color-text);
+  --bs-btn-active-bg: var(--slate-200);
+  --bs-btn-active-border-color: var(--slate-400);
+  --bs-btn-focus-shadow-rgb: 255, 140, 0;
+  box-shadow: var(--shadow-xs);
+}
+
+/* Destrutivo */
+.btn-danger,
+.btn-danger-custom {
+  --bs-btn-color: #FFFFFF;
+  --bs-btn-bg: var(--cor-erro);
+  --bs-btn-border-color: var(--cor-erro);
+  --bs-btn-hover-color: #FFFFFF;
+  --bs-btn-hover-bg: #991B1B;
+  --bs-btn-hover-border-color: #991B1B;
+  --bs-btn-active-bg: #7F1D1D;
+  --bs-btn-active-border-color: #7F1D1D;
+  --bs-btn-focus-shadow-rgb: 185, 28, 28;
+}
+
+/* Fantasma (ações terciárias) */
+.btn-ghost {
+  --bs-btn-color: var(--color-text-muted);
+  --bs-btn-bg: transparent;
+  --bs-btn-border-color: transparent;
+  --bs-btn-hover-color: var(--color-text);
+  --bs-btn-hover-bg: var(--color-surface-muted);
+  --bs-btn-hover-border-color: transparent;
+  --bs-btn-active-bg: var(--slate-200);
+  --bs-btn-focus-shadow-rgb: 255, 140, 0;
+}
+
+.btn:focus-visible {
+  box-shadow: var(--focus-ring);
+}
+
+/* Botão de ícone dentro de tabelas/cards */
+.btn-icon {
+  --bs-btn-padding-x: 0;
+  --bs-btn-padding-y: 0;
+  width: 36px;
+  height: 36px;
+}
+
+/* Estado de carregamento (aplicado por app.js no envio de formulários) */
+.btn.is-loading {
+  position: relative;
+  color: transparent !important;
+  pointer-events: none;
+}
+
+.btn.is-loading > * {
+  visibility: hidden;
+}
+
+.btn.is-loading::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 1.1em;
+  height: 1.1em;
+  margin: -0.55em 0 0 -0.55em;
+  border: 2px solid currentColor;
+  border-color: var(--fl-spinner-color, #FFFFFF);
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: fl-spin 0.7s linear infinite;
+}
+
+.btn-secondary-custom.is-loading,
+.btn-outline-custom.is-loading,
+.btn-ghost.is-loading,
+[class*="btn-outline-"].is-loading {
+  --fl-spinner-color: var(--color-text-muted);
+}
+
+@keyframes fl-spin {
+  to { transform: rotate(360deg); }
+}
+
+/* ---------- 4.4 Formulários ---------------------------------------------- */
+.form-label {
+  margin-bottom: var(--space-1);
+  color: var(--color-text);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.form-text {
+  color: var(--color-text-subtle);
+  font-size: var(--text-xs);
+}
+
+.form-control,
+.form-select {
+  min-height: 44px; /* alvo de toque confortável */
+  border-color: var(--color-border-strong);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-surface);
+  color: var(--color-text);
+  font-size: var(--text-sm);
+  transition: border-color var(--duration-fast) var(--ease), box-shadow var(--duration-fast) var(--ease);
+}
+
+textarea.form-control {
+  min-height: 96px;
+}
+
+.form-control-sm,
+.form-select-sm {
+  min-height: 36px;
+}
+
+.form-control::placeholder {
+  color: var(--slate-400);
+}
+
+.form-control:hover,
+.form-select:hover {
+  border-color: var(--slate-400);
+}
+
+.form-control:focus,
+.form-select:focus {
+  border-color: var(--laranja-foco);
+  box-shadow: var(--focus-ring);
+}
+
+.form-control:disabled,
+.form-control[readonly],
+.form-select:disabled {
+  background-color: var(--color-surface-muted);
+  color: var(--color-text-muted);
+}
+
+.form-check-input:checked {
+  border-color: var(--laranja-acao);
+  background-color: var(--laranja-acao);
+}
+
+.form-check-input:focus {
+  border-color: var(--laranja-foco);
+  box-shadow: var(--focus-ring);
+}
+
+/* Validação visual */
+.form-control.is-invalid,
+.form-select.is-invalid,
+.was-validated .form-control:invalid,
+.was-validated .form-select:invalid {
+  border-color: var(--cor-erro);
+}
+
+.form-control.is-invalid:focus,
+.form-select.is-invalid:focus {
+  box-shadow: var(--focus-ring-danger);
+}
+
+.form-control.is-valid,
+.was-validated .form-control:valid {
+  border-color: var(--cor-sucesso);
+}
+
+.invalid-feedback,
+.errorlist {
+  color: var(--cor-erro);
+  font-size: var(--text-xs);
+  font-weight: 500;
+}
+
+ul.errorlist {
+  margin: var(--space-1) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Campo com ícone à esquerda */
+.fl-input-icon {
+  position: relative;
+}
+
+.fl-input-icon > i {
+  position: absolute;
+  top: 50%;
+  left: 0.85rem;
+  color: var(--color-text-subtle);
+  pointer-events: none;
+  transform: translateY(-50%);
+}
+
+.fl-input-icon > .form-control,
+.fl-input-icon > .form-select {
+  padding-left: 2.5rem;
+}
+
+/* Seção de formulário */
+.fl-form-section + .fl-form-section {
+  margin-top: var(--space-6);
+  padding-top: var(--space-6);
+  border-top: 1px solid var(--color-border);
+}
+
+.fl-form-section-title {
+  margin: 0 0 var(--space-4);
+  font-size: var(--text-base);
+}
+
+.fl-form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  margin-top: var(--space-6);
+}
+
+@media (max-width: 575.98px) {
+  .fl-form-actions > .btn {
+    flex: 1 1 100%;
+  }
+}
+
+/* ---------- 4.4.1 Campo de senha com botão mostrar/ocultar ---------------
+   .password-container (ícone à esquerda) ou .campo-senha (simples)
+   + button.toggle-senha[data-target]  → comportamento em app.js       */
+.password-container {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  overflow: hidden;
+  border-radius: var(--radius-md);
+}
+
+.password-icon {
+  position: absolute;
+  left: 14px;
+  z-index: 2;
+  color: var(--color-text-subtle);
+  pointer-events: none;
+}
+
+.password-container input,
+.password-container input.form-control,
+.password-container input.form-control-custom {
+  width: 100%;
+  padding-left: 42px !important;
+  padding-right: 45px !important;
+  border-radius: var(--radius-md) !important;
+  box-sizing: border-box;
+}
+
+.campo-senha {
+  position: relative;
+  width: 100%;
+}
+
+.campo-senha input,
+.campo-senha .form-control,
+.campo-senha .form-control-custom {
+  width: 100%;
+  padding-right: 2.9rem !important;
+}
+
+.toggle-senha {
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  background: transparent;
+  border: none;
+  border-radius: var(--radius-pill);
+  color: var(--laranja-acao);
+  cursor: pointer;
+  z-index: 5;
+  padding: 5px;
+  line-height: 1;
+}
+
+.toggle-senha i {
+  font-size: 19px;
+}
+
+.toggle-senha:hover {
+  color: var(--laranja-acao-hover);
+}
+
+.toggle-senha:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.password-container:focus-within .form-control-custom,
+.campo-senha:focus-within .form-control,
+.campo-senha:focus-within .form-control-custom {
+  border-color: var(--laranja-foco) !important;
+  box-shadow: var(--focus-ring) !important;
+}
+
+/* ---------- 4.5 Badges de status ----------------------------------------- */
+.status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.22rem 0.6rem;
+  border: 1px solid transparent;
+  border-radius: var(--radius-pill);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+/* Ponto indicador antes do texto */
+.status-badge::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.status-badge.has-icon::before {
+  display: none;
+}
+
+/* Itens */
+.status-perdido     { color: var(--status-perdido-fg);    background: var(--status-perdido-bg);    border-color: rgba(185, 28, 28, 0.15); }
+.status-encontrado  { color: var(--status-encontrado-fg); background: var(--status-encontrado-bg); border-color: rgba(29, 78, 216, 0.15); }
+.status-devolvido   { color: var(--status-devolvido-fg);  background: var(--status-devolvido-bg);  border-color: rgba(21, 128, 61, 0.15); }
+.status-outro,
+.status-arquivado   { color: var(--status-neutro-fg);     background: var(--status-neutro-bg);     border-color: rgba(71, 85, 105, 0.15); }
+
+/* Reivindicações */
+.status-pendente    { color: var(--status-pendente-fg);   background: var(--status-pendente-bg);   border-color: rgba(160, 74, 3, 0.15); }
+.status-analise     { color: var(--status-analise-fg);    background: var(--status-analise-bg);    border-color: rgba(109, 40, 217, 0.15); }
+.status-aprovada,
+.status-concluida   { color: var(--status-devolvido-fg);  background: var(--status-devolvido-bg);  border-color: rgba(21, 128, 61, 0.15); }
+.status-rejeitada   { color: var(--status-perdido-fg);    background: var(--status-perdido-bg);    border-color: rgba(185, 28, 28, 0.15); }
+.status-cancelada   { color: var(--status-neutro-fg);     background: var(--status-neutro-bg);     border-color: rgba(71, 85, 105, 0.15); }
+
+/* Registro (ativo/inativo) */
+.status-ativo       { color: var(--status-devolvido-fg);  background: var(--status-devolvido-bg);  border-color: rgba(21, 128, 61, 0.15); }
+.status-inativo     { color: var(--status-neutro-fg);     background: var(--status-neutro-bg);     border-color: rgba(71, 85, 105, 0.15); }
+
+/* ---------- 4.6 Tabelas responsivas -------------------------------------- */
+.fl-table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-sm);
+  -webkit-overflow-scrolling: touch;
+}
+
+.fl-table {
+  width: 100%;
+  margin: 0;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: var(--text-sm);
+}
+
+.fl-table th {
+  position: sticky;
+  top: 0;
+  padding: 0.75rem var(--space-4);
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-surface-muted);
+  color: var(--color-text-muted);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-align: left;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.fl-table td {
+  padding: 0.85rem var(--space-4);
+  border-bottom: 1px solid var(--color-border);
+  vertical-align: middle;
+}
+
+.fl-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.fl-table tbody tr {
+  transition: background-color var(--duration-fast) var(--ease);
+}
+
+.fl-table tbody tr:hover {
+  background: var(--slate-50);
+}
+
+.fl-table .col-actions {
+  width: 1%;
+  text-align: right;
+  white-space: nowrap;
+}
+
+/* Abaixo de 768px, tabelas .fl-table-stack viram cards.
+   Cada <td> deve ter data-label="Nome da coluna".
+   Colunas com .col-optional são ocultadas no mobile. */
+@media (max-width: 767.98px) {
+  .fl-table-wrap:has(.fl-table-stack) {
+    overflow: visible;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .fl-table-stack thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+
+  .fl-table-stack,
+  .fl-table-stack tbody,
+  .fl-table-stack tr,
+  .fl-table-stack td {
+    display: block;
+    width: 100%;
+  }
+
+  .fl-table-stack tr {
+    margin-bottom: var(--space-3);
+    padding: var(--space-3) var(--space-4);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-lg);
+    background: var(--color-surface);
+    box-shadow: var(--shadow-sm);
+  }
+
+  .fl-table-stack td {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    padding: var(--space-2) 0;
+    border-bottom: 1px dashed var(--color-border);
+    text-align: right;
+  }
+
+  .fl-table-stack td::before {
+    content: attr(data-label);
+    flex-shrink: 0;
+    color: var(--color-text-subtle);
+    font-size: var(--text-xs);
+    font-weight: 600;
+    text-align: left;
+  }
+
+  .fl-table-stack td:last-child {
+    border-bottom: 0;
+  }
+
+  /* Primeira célula funciona como título do card */
+  .fl-table-stack td.col-primary {
+    justify-content: flex-start;
+    padding-top: 0;
+    font-size: var(--text-base);
+    font-weight: 600;
+    text-align: left;
+  }
+
+  .fl-table-stack td.col-primary::before,
+  .fl-table-stack td.col-actions::before {
+    display: none;
+  }
+
+  .fl-table-stack td.col-actions {
+    justify-content: flex-end;
+    width: 100%;
+    padding-bottom: 0;
+  }
+
+  .fl-table-stack .col-optional {
+    display: none !important;
+  }
+}
+
+/* ---------- 4.7 Estado vazio --------------------------------------------- */
+.empty-state,
+.fl-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-10) var(--space-6);
+  border: 1px dashed var(--color-border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  color: var(--color-text-muted);
+  text-align: center;
+}
+
+.fl-empty-icon {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  margin-bottom: var(--space-2);
+  border-radius: 50%;
+  background: var(--color-surface-muted);
+  color: var(--color-text-subtle);
+  font-size: 1.75rem;
+}
+
+.fl-empty-title {
+  margin: 0;
+  color: var(--color-text);
+  font-size: var(--text-lg);
+}
+
+.fl-empty-text {
+  max-width: 420px;
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+/* ---------- 4.8 Paginação ------------------------------------------------ */
+.pagination {
+  --bs-pagination-color: var(--color-text-muted);
+  --bs-pagination-bg: var(--color-surface);
+  --bs-pagination-border-color: var(--color-border);
+  --bs-pagination-hover-color: var(--color-text);
+  --bs-pagination-hover-bg: var(--color-surface-muted);
+  --bs-pagination-hover-border-color: var(--color-border-strong);
+  --bs-pagination-focus-box-shadow: var(--focus-ring);
+  --bs-pagination-active-bg: var(--laranja-acao);
+  --bs-pagination-active-border-color: var(--laranja-acao);
+  --bs-pagination-disabled-color: var(--slate-400);
+  --bs-pagination-border-radius: var(--radius-sm);
+  --bs-pagination-font-size: var(--text-sm);
+  gap: var(--space-1);
+}
+
+.pagination .page-link {
+  min-width: 38px;
+  border-radius: var(--radius-sm) !important;
+  font-weight: 600;
+  text-align: center;
+}
+
+/* ---------- 4.9 Modais e dropdowns --------------------------------------- */
+.modal {
+  --bs-modal-border-radius: var(--radius-lg);
+  --bs-modal-border-color: var(--color-border);
+  --bs-modal-box-shadow: var(--shadow-lg);
+  --bs-modal-header-border-color: var(--color-border);
+  --bs-modal-footer-border-color: var(--color-border);
+}
+
+.modal-backdrop {
+  --bs-backdrop-bg: #0F172A;
+  --bs-backdrop-opacity: 0.55;
+}
+
+.modal-title {
+  font-size: var(--text-lg);
+}
+
+.dropdown-menu {
+  --bs-dropdown-border-color: var(--color-border);
+  --bs-dropdown-border-radius: var(--radius-md);
+  --bs-dropdown-box-shadow: var(--shadow-lg);
+  --bs-dropdown-link-hover-bg: var(--color-surface-muted);
+  --bs-dropdown-link-active-bg: var(--laranja-suave);
+  --bs-dropdown-link-active-color: var(--laranja-acao);
+  --bs-dropdown-font-size: var(--text-sm);
+  --bs-dropdown-item-padding-y: 0.5rem;
+  padding: var(--space-1);
+  box-shadow: var(--bs-dropdown-box-shadow);
+}
+
+.dropdown-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  border-radius: var(--radius-xs);
+}
+
+.dropdown-item.text-danger:hover,
+.dropdown-item.text-danger:focus {
+  background: var(--cor-erro-bg);
+}
+
+.dropdown-header {
+  color: var(--color-text-subtle);
+  font-size: var(--text-xs);
+}
+
+/* ---------- 4.10 Avatar -------------------------------------------------- */
+.fl-avatar {
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--azul-escuro);
+  color: #FFFFFF;
+  font-size: var(--text-sm);
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.fl-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.fl-avatar-lg {
+  width: 56px;
+  height: 56px;
+  font-size: var(--text-xl);
+}
+
+/* ---------- 4.11 Alertas inline (dentro do conteúdo) --------------------- */
+.alert {
+  --bs-alert-border-radius: var(--radius-md);
+  font-size: var(--text-sm);
+}
+
+/* ---------- 4.12 Skeleton de carregamento -------------------------------- */
+.fl-skeleton {
+  border-radius: var(--radius-sm);
+  background: linear-gradient(90deg, var(--slate-100) 25%, var(--slate-200) 37%, var(--slate-100) 63%);
+  background-size: 400% 100%;
+  animation: fl-shimmer 1.3s ease infinite;
+}
+
+@keyframes fl-shimmer {
+  from { background-position: 100% 50%; }
+  to   { background-position: 0 50%; }
+}
+
+
+/* ==========================================================================
+   5. UTILITÁRIOS
+   ========================================================================== */
+.text-subtle { color: var(--color-text-subtle) !important; }
+.text-muted-strong { color: var(--color-text-muted) !important; }
+.text-brand { color: var(--laranja-acao) !important; }
+.font-display { font-family: var(--font-display) !important; }
+.font-mono { font-family: var(--font-mono) !important; }
+.bg-surface { background-color: var(--color-surface) !important; }
+.bg-surface-muted { background-color: var(--color-surface-muted) !important; }
+.fl-truncate {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.fl-stack { display: flex; flex-direction: column; gap: var(--space-4); }
+.fl-cluster { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.fl-divider { height: 1px; margin: var(--space-5) 0; border: 0; background: var(--color-border); opacity: 1; }
+
+
+/* ==========================================================================
+   6. MOVIMENTO REDUZIDO E IMPRESSÃO
+   ========================================================================== */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@media print {
+  .fl-header,
+  .fl-sidebar,
+  .fl-backdrop,
+  .fl-bottomnav,
+  .fl-toasts,
+  .fl-footer {
+    display: none !important;
+  }
+
+  .fl-layout-sidebar .fl-main {
+    margin-left: 0;
+  }
+
+  body {
+    background: #FFFFFF;
+  }
+}

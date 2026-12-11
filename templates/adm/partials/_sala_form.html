@@ -1,0 +1,46 @@
+{% comment %}
+  Campos da sala no admin (nova e editar). ids/names: instituicao, predio, nome,
+  andar, telefone, descricao, laboratorio, sala_de_aula, ativa.
+  Contexto: form · sala (apenas na edição: usado como valor padrão)
+{% endcomment %}
+{# firstof ignora 'sala' inexistente (tela Nova sala) #}
+{% firstof form.predio.value sala.predio "" as v_predio %}{% firstof form.nome.value sala.nome "" as v_nome %}{% firstof form.andar.value sala.andar "" as v_andar %}{% firstof form.telefone.value sala.telefone "" as v_telefone %}{% firstof form.descricao.value sala.descricao "" as v_descricao %}
+{% include "adm/partials/_form_erros.html" %}
+<fieldset class="mb-4">
+  <legend class="fl-card-title fs-6 mb-3"><i class="bi bi-geo-alt" aria-hidden="true"></i> Localização e vínculo</legend>
+  <div class="row g-3">
+    <div class="col-12 col-md-6">
+      <label for="instituicao" class="form-label">Instituição <span class="text-danger" aria-hidden="true">*</span></label>
+      <select id="instituicao" name="instituicao" class="form-select{% if form.instituicao.errors %} is-invalid{% endif %}" required aria-required="true" {% if form.instituicao.errors %}aria-invalid="true" aria-describedby="instituicao_erro"{% endif %}>
+        <option value="" disabled {% if not form.instituicao.value and not sala %}selected{% endif %}>Selecione a instituição…</option>
+        {% for inst in form.fields.instituicao.queryset %}
+          <option value="{{ inst.pk }}" {% if form.instituicao.value|stringformat:"s" == inst.pk|stringformat:"s" or sala.instituicao.pk == inst.pk and not form.instituicao.value %}selected{% endif %}>{{ inst.nome }}</option>
+        {% endfor %}
+      </select>
+      {% if form.instituicao.errors %}<div class="invalid-feedback d-block" id="instituicao_erro">{% for e in form.instituicao.errors %}{{ e }} {% endfor %}</div>{% endif %}
+    </div>
+    <div class="col-12 col-md-6">{% include "adm/partials/_input.html" with name="predio" label="Prédio / bloco" value=v_predio errors=form.predio.errors required=True placeholder="Ex.: Prédio Central / Bloco A" %}</div>
+    <div class="col-12 col-sm-4">{% include "adm/partials/_input.html" with name="nome" label="Nome / número" value=v_nome errors=form.nome.errors required=True placeholder="Ex.: 101" %}</div>
+    <div class="col-6 col-sm-4">{% include "adm/partials/_input.html" with name="andar" label="Andar" value=v_andar errors=form.andar.errors placeholder="Ex.: Térreo" %}</div>
+    <div class="col-6 col-sm-4">{% include "adm/partials/_input.html" with name="telefone" type="tel" label="Ramal / telefone" value=v_telefone errors=form.telefone.errors css="telefone-format" placeholder="(00) 0000-0000" %}</div>
+    <div class="col-12">{% include "adm/partials/_textarea.html" with name="descricao" label="Descrição e observações" value=v_descricao errors=form.descricao.errors placeholder="Pontos de referência e outros detalhes" %}</div>
+  </div>
+</fieldset>
+
+<fieldset>
+  <legend class="fl-card-title fs-6 mb-3"><i class="bi bi-tag" aria-hidden="true"></i> Classificação e operação</legend>
+  <div class="d-flex flex-wrap gap-4 p-3 rounded border bg-surface-muted">
+    <div class="form-check form-switch m-0">
+      <input class="form-check-input" type="checkbox" role="switch" id="laboratorio" name="laboratorio" {% if form.laboratorio.value or sala.laboratorio and form.laboratorio.value is None %}checked{% endif %}>
+      <label class="form-check-label fw-semibold" for="laboratorio">Laboratório</label>
+    </div>
+    <div class="form-check form-switch m-0">
+      <input class="form-check-input" type="checkbox" role="switch" id="sala_de_aula" name="sala_de_aula" {% if form.sala_de_aula.value or sala.sala_de_aula and form.sala_de_aula.value is None %}checked{% endif %}>
+      <label class="form-check-label fw-semibold" for="sala_de_aula">Sala de aula</label>
+    </div>
+    <div class="form-check form-switch m-0 ms-sm-auto">
+      <input class="form-check-input" type="checkbox" role="switch" id="ativa" name="ativa" {% if form.ativa.value or form.ativa.value is None and not sala or sala.ativa and form.ativa.value is None or sala.ativo and form.ativa.value is None %}checked{% endif %}>
+      <label class="form-check-label fw-semibold" for="ativa">Sala ativa</label>
+    </div>
+  </div>
+</fieldset>

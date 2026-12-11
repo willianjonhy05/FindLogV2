@@ -1,235 +1,79 @@
 {% extends "serv/base.html" %}
-{% load static %}
+{% comment %}Perfil do servidor logado: dados pessoais, atuação institucional e métricas.{% endcomment %}
 
-{% block title %}Meu Perfil | {{ instituicao.nome }}{% endblock %}
-
-{% block extra_head %}
-<link rel="stylesheet" href="{% static 'css/salas.css' %}">
-{% endblock %}
+{% block title %}Meu perfil | {{ instituicao.nome }}{% endblock %}
+{% block page_id %}serv-perfil{% endblock %}
 
 {% block content %}
-<div class="container-fluid px-0">
-
-    <!-- ====================================================================
-         1. HERO CARD DO PERFIL
-         ==================================================================== -->
-    <section class="dash-hero-card mb-4">
-        <div class="row align-items-center g-3">
-            <div class="col-12 col-lg-8">
-                <div class="d-flex align-items-center gap-3">
-                    {% if usuario.foto %}
-                        <img src="{{ usuario.foto.url }}" alt="{{ usuario.nome|default:usuario.username }}"
-                             class="rounded-circle border border-2 border-white object-fit-cover" style="width: 72px; height: 72px;">
-                    {% else %}
-                        <div class="dash-hero-icon d-none d-sm-grid">
-                            <i class="bi bi-person-fill"></i>
-                        </div>
-                    {% endif %}
-                    <div>
-                        <div class="d-flex align-items-center gap-2 flex-wrap mb-1">
-                            <span class="sala-badge bg-success-subtle text-success">
-                                <i class="bi bi-person-badge"></i> Servidor
-                            </span>
-                            {% if usuario.ativo %}
-                                <span class="sala-badge sala-badge-active">
-                                    <i class="bi bi-check-circle-fill"></i> Conta Ativa
-                                </span>
-                            {% else %}
-                                <span class="sala-badge sala-badge-inactive">
-                                    <i class="bi bi-dash-circle-fill"></i> Conta Inativa
-                                </span>
-                            {% endif %}
-                        </div>
-                        <h1 class="dash-hero-title mb-1">{{ usuario.nome|default:usuario.username }}</h1>
-                        <p class="dash-hero-subtitle mb-0">
-                            @{{ usuario.username }} &bull; {{ instituicao.nome }}
-                        </p>
-                    </div>
-                </div>
-            </div>
-
-            <div class="col-12 col-lg-4 text-start text-lg-end">
-                <div class="d-flex flex-wrap gap-2 justify-content-lg-end">
-                    <a href="{% url 'servidor_editar_meu_perfil' %}" class="dash-btn-hero btn-primary-custom flex-fill flex-sm-grow-0">
-                        <i class="bi bi-pencil-square"></i> Editar Perfil
-                    </a>
-                    <a href="{% url 'servidor_alterar_senha' %}" class="dash-btn-hero btn-secondary-custom flex-fill flex-sm-grow-0">
-                        <i class="bi bi-shield-lock"></i> Alterar Senha
-                    </a>
-                </div>
-            </div>
-        </div>
-    </section>
-
-    <!-- ====================================================================
-         2. MENSAGENS FLASH
-         ==================================================================== -->
-    {% if messages %}
-        <div class="mb-3">
-            {% for message in messages %}
-                <div class="alert alert-{% if message.tags == 'error' %}danger{% else %}{{ message.tags }}{% endif %} alert-dismissible fade show shadow-sm" role="alert">
-                    <div class="d-flex align-items-center gap-2">
-                        <i class="bi bi-info-circle-fill"></i>
-                        <span>{{ message }}</span>
-                    </div>
-                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-                </div>
-            {% endfor %}
-        </div>
-    {% endif %}
-
-    <div class="row g-4">
-        <!-- ================================================================
-             3. COLUNA ESQUERDA: DADOS PESSOAIS
-             ================================================================ -->
-        <div class="col-12 col-lg-8">
-            <div class="sala-feed-card p-4">
-                <div class="d-flex justify-content-between align-items-center border-bottom pb-3 mb-4">
-                    <h2 class="h5 fw-bold text-dark mb-0">
-                        <i class="bi bi-person-vcard me-2 text-primary"></i>Dados Pessoais
-                    </h2>
-                    <a href="{% url 'servidor_editar_meu_perfil' %}" class="btn btn-sm btn-outline-primary">
-                        <i class="bi bi-pencil me-1"></i> Editar
-                    </a>
-                </div>
-
-                <div class="row g-4">
-                    <div class="col-12 col-md-6">
-                        <span class="text-uppercase text-muted fw-bold d-block mb-1" style="font-size: 0.75rem; letter-spacing: 0.5px;">Nome Completo</span>
-                        <p class="fw-semibold text-dark mb-0">{{ usuario.nome|default:"Não informado" }}</p>
-                    </div>
-
-                    <div class="col-12 col-md-6">
-                        <span class="text-uppercase text-muted fw-bold d-block mb-1" style="font-size: 0.75rem; letter-spacing: 0.5px;">Nome de Usuário</span>
-                        <p class="text-dark mb-0">@{{ usuario.username }}</p>
-                    </div>
-
-                    <div class="col-12 col-md-6">
-                        <span class="text-uppercase text-muted fw-bold d-block mb-1" style="font-size: 0.75rem; letter-spacing: 0.5px;">E-mail</span>
-                        <p class="text-dark mb-0 text-break">{{ usuario.email|default:"Não informado" }}</p>
-                    </div>
-
-                    <div class="col-12 col-md-6">
-                        <span class="text-uppercase text-muted fw-bold d-block mb-1" style="font-size: 0.75rem; letter-spacing: 0.5px;">Telefone</span>
-                        <p class="text-dark mb-0">{{ usuario.telefone_formatado|default:"Não informado" }}</p>
-                    </div>
-
-                    <div class="col-12 col-md-6">
-                        <span class="text-uppercase text-muted fw-bold d-block mb-1" style="font-size: 0.75rem; letter-spacing: 0.5px;">CPF</span>
-                        <p class="text-dark font-monospace mb-0">{{ usuario.cpf_formatado|default:"Não informado" }}</p>
-                    </div>
-
-                    <div class="col-12 col-md-6">
-                        <span class="text-uppercase text-muted fw-bold d-block mb-1" style="font-size: 0.75rem; letter-spacing: 0.5px;">Data de Nascimento</span>
-                        <p class="text-dark mb-0">
-                            {% if usuario.data_nascimento %}
-                                {{ usuario.data_nascimento|date:"d/m/Y" }}
-                                {% if usuario.idade is not None %}<small class="text-muted">({{ usuario.idade }} anos)</small>{% endif %}
-                            {% else %}
-                                <span class="text-muted small">Não informada</span>
-                            {% endif %}
-                        </p>
-                    </div>
-                </div>
-            </div>
-
-            <div class="sala-feed-card p-4 mt-4">
-                <div class="border-bottom pb-3 mb-4">
-                    <h2 class="h5 fw-bold text-dark mb-0">
-                        <i class="bi bi-building me-2 text-primary"></i>Atuação Institucional
-                    </h2>
-                </div>
-
-                <div class="row g-4">
-                    <div class="col-12 col-md-6">
-                        <span class="text-uppercase text-muted fw-bold d-block mb-1" style="font-size: 0.75rem; letter-spacing: 0.5px;">Instituição</span>
-                        <p class="fw-semibold text-dark mb-0">{{ instituicao.nome }}</p>
-                    </div>
-
-                    <div class="col-12 col-md-6">
-                        <span class="text-uppercase text-muted fw-bold d-block mb-1" style="font-size: 0.75rem; letter-spacing: 0.5px;">Sala / Setor de Atuação</span>
-                        <p class="text-dark mb-0">
-                            {% if usuario.sala %}
-                                {{ usuario.sala.nome }}
-                                <small class="d-block text-muted">{{ usuario.sala.predio }} &bull; {{ usuario.sala.andar }}</small>
-                            {% else %}
-                                <span class="text-muted small">Não vinculada</span>
-                            {% endif %}
-                        </p>
-                    </div>
-
-                    <div class="col-12 col-md-6">
-                        <span class="text-uppercase text-muted fw-bold d-block mb-1" style="font-size: 0.75rem; letter-spacing: 0.5px;">Matrícula / Código</span>
-                        <p class="text-dark mb-0">{{ usuario.codigo|default:"Não informada" }}</p>
-                    </div>
-
-                    <div class="col-12 col-md-6">
-                        <span class="text-uppercase text-muted fw-bold d-block mb-1" style="font-size: 0.75rem; letter-spacing: 0.5px;">Vínculo desde</span>
-                        <p class="text-dark mb-0">{{ usuario.criado_em|date:"d/m/Y" }}</p>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <!-- ================================================================
-             4. COLUNA DIREITA: RESUMO E ATALHOS
-             ================================================================ -->
-        <div class="col-12 col-lg-4">
-            <div class="dash-stat-card mb-3">
-                <div class="dash-stat-header">
-                    <span class="dash-stat-icon-wrapper dash-stat-icon-blue">
-                        <i class="bi bi-box-seam-fill"></i>
-                    </span>
-                    <span class="badge bg-light text-dark border small fw-normal">Total</span>
-                </div>
-                <div>
-                    <div class="dash-stat-value">{{ total_itens_registrados|default:0 }}</div>
-                    <p class="dash-stat-label">Itens Registrados por Mim</p>
-                </div>
-            </div>
-
-            <div class="dash-stat-card mb-3">
-                <div class="dash-stat-header">
-                    <span class="dash-stat-icon-wrapper dash-stat-icon-orange">
-                        <i class="bi bi-clipboard-check-fill"></i>
-                    </span>
-                    <span class="badge bg-light text-dark border small fw-normal">Total</span>
-                </div>
-                <div>
-                    <div class="dash-stat-value">{{ total_reivindicacoes_atendidas|default:0 }}</div>
-                    <p class="dash-stat-label">Reivindicações Atendidas</p>
-                </div>
-            </div>
-
-            <div class="sala-feed-card p-4">
-                <h2 class="h6 fw-bold text-dark border-bottom pb-3 mb-3">
-                    <i class="bi bi-lightning-charge me-2 text-primary"></i>Atalhos
-                </h2>
-
-                <div class="d-grid gap-2">
-                    <a href="{% url 'servidor_listar_itens' %}?meus_itens=1" class="btn btn-outline-primary d-flex align-items-center justify-content-center gap-2 py-2">
-                        <i class="bi bi-box-seam"></i>
-                        <span>Meus Itens Registrados</span>
-                    </a>
-
-                    <a href="{% url 'servidor_listar_reivindicacoes' %}" class="btn btn-outline-primary d-flex align-items-center justify-content-center gap-2 py-2">
-                        <i class="bi bi-folder-check"></i>
-                        <span>Minhas Reivindicações</span>
-                    </a>
-
-                    <a href="{% url 'servidor_editar_meu_perfil' %}" class="btn btn-outline-secondary d-flex align-items-center justify-content-center gap-2 py-2">
-                        <i class="bi bi-pencil-square"></i>
-                        <span>Editar Meus Dados</span>
-                    </a>
-
-                    <a href="{% url 'servidor_alterar_senha' %}" class="btn btn-outline-secondary d-flex align-items-center justify-content-center gap-2 py-2">
-                        <i class="bi bi-shield-lock"></i>
-                        <span>Alterar Minha Senha</span>
-                    </a>
-                </div>
-            </div>
-        </div>
+<section class="fl-card fl-card-body mb-4" aria-label="Resumo do perfil">
+  <div class="entity-head">
+    <span class="entity-icon is-round profile-avatar">
+      {% if usuario.foto %}<img src="{{ usuario.foto.url }}" alt="">{% else %}{{ usuario.nome|default:usuario.username|slice:":1"|upper }}{% endif %}
+    </span>
+    <div class="min-w-0 flex-grow-1">
+      <h1 class="entity-title d-flex flex-wrap align-items-center gap-2">
+        {{ usuario.nome|default:usuario.username }}
+        <span class="status-badge status-encontrado">Servidor</span>
+        {% include "partials/_status_ativo.html" with ativo=usuario.ativo rotulo_ativo="Conta ativa" rotulo_inativo="Conta inativa" %}
+      </h1>
+      <p class="entity-meta"><span>@{{ usuario.username }}</span><span><i class="bi bi-building" aria-hidden="true"></i> {{ instituicao.nome }}</span></p>
     </div>
+    <div class="fl-page-actions">
+      <a href="{% url 'servidor_editar_meu_perfil' %}" class="btn btn-primary"><i class="bi bi-pencil-square" aria-hidden="true"></i> Editar perfil</a>
+      <a href="{% url 'servidor_alterar_senha' %}" class="btn btn-secondary-custom"><i class="bi bi-shield-lock" aria-hidden="true"></i> Alterar senha</a>
+    </div>
+  </div>
+</section>
 
+<section class="stat-grid" aria-label="Minha atividade">
+  <article class="fl-card fl-stat">
+    <span class="fl-stat-icon is-blue" aria-hidden="true"><i class="bi bi-box-seam"></i></span>
+    <div><p class="fl-stat-value">{{ total_itens_registrados|default:0 }}</p><p class="fl-stat-label">Itens registrados por mim</p></div>
+  </article>
+  <article class="fl-card fl-stat">
+    <span class="fl-stat-icon is-green" aria-hidden="true"><i class="bi bi-clipboard-check"></i></span>
+    <div><p class="fl-stat-value">{{ total_reivindicacoes_atendidas|default:0 }}</p><p class="fl-stat-label">Reivindicações atendidas</p></div>
+  </article>
+</section>
+
+<div class="split">
+  <div class="fl-stack min-w-0">
+    <section class="fl-card" aria-labelledby="dadosPessoaisTitulo">
+      <header class="fl-card-header"><h2 class="fl-card-title" id="dadosPessoaisTitulo"><i class="bi bi-person-vcard me-2" aria-hidden="true"></i>Dados pessoais</h2></header>
+      <div class="fl-card-body">
+        <dl class="detail-list">
+          <div><dt>Nome completo</dt><dd>{{ usuario.nome|default:"Não informado" }}</dd></div>
+          <div><dt>Usuário</dt><dd>@{{ usuario.username }}</dd></div>
+          <div><dt>E-mail</dt><dd class="text-break">{{ usuario.email|default:"Não informado" }}</dd></div>
+          <div><dt>Telefone</dt><dd>{{ usuario.telefone_formatado|default:"Não informado" }}</dd></div>
+          <div><dt>CPF</dt><dd class="font-mono">{{ usuario.cpf_formatado|default:"Não informado" }}</dd></div>
+          <div><dt>Nascimento</dt><dd>{% if usuario.data_nascimento %}{{ usuario.data_nascimento|date:"d/m/Y" }}{% if usuario.idade is not None %} <span class="small text-subtle">({{ usuario.idade }} anos)</span>{% endif %}{% else %}<span class="text-subtle">Não informada</span>{% endif %}</dd></div>
+        </dl>
+      </div>
+    </section>
+    <section class="fl-card" aria-labelledby="atuacaoTitulo">
+      <header class="fl-card-header"><h2 class="fl-card-title" id="atuacaoTitulo"><i class="bi bi-building me-2" aria-hidden="true"></i>Atuação institucional</h2></header>
+      <div class="fl-card-body">
+        <dl class="detail-list">
+          <div><dt>Instituição</dt><dd>{{ instituicao.nome }}</dd></div>
+          <div><dt>Sala / setor</dt><dd>{% if usuario.sala %}{{ usuario.sala.nome }} <span class="small text-subtle">({{ usuario.sala.predio }} · {{ usuario.sala.andar }})</span>{% else %}<span class="text-subtle">Não vinculada</span>{% endif %}</dd></div>
+          <div><dt>Matrícula</dt><dd>{{ usuario.codigo|default:"Não informada" }}</dd></div>
+          <div><dt>Membro desde</dt><dd>{{ usuario.criado_em|date:"d/m/Y" }}</dd></div>
+        </dl>
+      </div>
+    </section>
+  </div>
+
+  <aside class="split-aside">
+    <section class="fl-card" aria-labelledby="atalhosTitulo">
+      <header class="fl-card-header"><h2 class="fl-card-title fs-6" id="atalhosTitulo">Atalhos</h2></header>
+      <nav class="quick-links">
+        <a href="{% url 'servidor_listar_itens' %}?meus_itens=1" class="quick-link"><i class="bi bi-box-seam" aria-hidden="true"></i><span>Meus itens registrados</span><i class="bi bi-chevron-right" aria-hidden="true"></i></a>
+        <a href="{% url 'servidor_listar_reivindicacoes' %}" class="quick-link"><i class="bi bi-folder-check" aria-hidden="true"></i><span>Reivindicações dos meus itens</span><i class="bi bi-chevron-right" aria-hidden="true"></i></a>
+        <a href="{% url 'servidor_editar_meu_perfil' %}" class="quick-link"><i class="bi bi-pencil-square" aria-hidden="true"></i><span>Editar meus dados</span><i class="bi bi-chevron-right" aria-hidden="true"></i></a>
+        <a href="{% url 'servidor_alterar_senha' %}" class="quick-link"><i class="bi bi-shield-lock" aria-hidden="true"></i><span>Alterar minha senha</span><i class="bi bi-chevron-right" aria-hidden="true"></i></a>
+      </nav>
+    </section>
+  </aside>
 </div>
 {% endblock %}

@@ -1,0 +1,17 @@
+{% comment %}
+  Campo de texto manual (id = name), usado nas telas do admin que não renderizam o widget.
+  Parâmetros: name · id (padrão: name) · label · value · type (text) · required · placeholder ·
+              errors · css (classes extras) · maxlength · autocomplete · help
+{% endcomment %}
+<div>
+  <label class="form-label" for="{{ id|default:name }}">{{ label }}{% if required %} <span class="text-danger" aria-hidden="true">*</span>{% endif %}</label>
+  <input type="{{ type|default:'text' }}" id="{{ id|default:name }}" name="{{ name }}" value="{{ value|default_if_none:'' }}"
+         class="form-control {{ css }}{% if errors %} is-invalid{% endif %}"
+         {% if placeholder %}placeholder="{{ placeholder }}"{% endif %}
+         {% if maxlength %}maxlength="{{ maxlength }}"{% endif %}
+         {% if autocomplete %}autocomplete="{{ autocomplete }}"{% endif %}
+         {% if required %}required aria-required="true"{% endif %}
+         {% if errors %}aria-invalid="true" aria-describedby="{{ id|default:name }}_erro"{% elif help %}aria-describedby="{{ id|default:name }}_ajuda"{% endif %}>
+  {% if errors %}<div class="invalid-feedback d-block" id="{{ id|default:name }}_erro">{% for e in errors %}{{ e }}{% if not forloop.last %} {% endif %}{% endfor %}</div>
+  {% elif help %}<p class="form-text" id="{{ id|default:name }}_ajuda">{{ help }}</p>{% endif %}
+</div>

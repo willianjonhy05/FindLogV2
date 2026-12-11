@@ -1,34 +1,73 @@
 /* ==========================================================================
-   FINDLOG DESIGN SYSTEM — TOKENS & COMPONENTES COMPARTILHADOS
+   FINDLOG — DESIGN TOKENS
+   --------------------------------------------------------------------------
+   Fonte única de verdade para cores, tipografia, espaçamentos, raios,
+   sombras e camadas. Este arquivo contém apenas variáveis.
+
+   Ordem de carregamento: bootstrap.min.css → tokens.css → main.css
    ========================================================================== */
+
 :root {
-  /* Cores da Identidade Visual */
+  /* ------------------------------------------------------------------------
+     1. MARCA (paleta oficial FindLog — não alterar)
+     ------------------------------------------------------------------------ */
   --azul-escuro: #1A2B45;
   --azul-medio: #243B5E;
   --laranja-destaque: #FF6200;
   --laranja-hover: #E05500;
   --laranja-foco: #FF8C00;
 
-  /* Superfícies & Fundos */
-  --bege-principal: #F7F3EB;
-  --bege-areia: #EAE2D3;
-  --bege-secao: #EFE9DC;
-  --bege-card: #FCFBF7;
-  --cor-superficie: #FFFFFF;
-  --cor-superficie-alt: #F4F6F9;
+  /* Variações acessíveis da cor primária.
+     #FF6200 sobre branco tem contraste 3.0:1 (falha WCAG AA para texto).
+     Para fundos de botão com texto branco e para links usamos um tom
+     mais profundo da mesma matiz (≥ 4.5:1). O laranja original segue
+     como destaque de marca, ícones, indicadores e anéis de foco. */
+  --laranja-acao: #C24E00;          /* 4.8:1 com branco */
+  --laranja-acao-hover: #A34100;    /* 6.3:1 com branco */
+  --laranja-suave: #FFF1E8;         /* fundo tonal p/ realces */
+  --laranja-suave-borda: #FFD3B5;
 
-  /* Tipografia & Textos */
-  --texto-escuro: #111827;
-  --texto-apoio: #4B5563;
-  --texto-suave: #64748B;
-  --texto-claro: #F3F4F6;
+  /* ------------------------------------------------------------------------
+     2. NEUTROS (ardósia) — superfícies, bordas e texto
+     ------------------------------------------------------------------------ */
+  --slate-0: #FFFFFF;
+  --slate-50: #F7F8FA;
+  --slate-100: #F1F3F6;
+  --slate-200: #E3E7ED;
+  --slate-300: #CBD3DE;
+  --slate-400: #7A8699;
+  --slate-500: #5B6779;
+  --slate-600: #4B5565;
+  --slate-700: #334155;
+  --slate-800: #1E293B;
+  --slate-900: #0F172A;
 
-  /* Bordas */
-  --borda-suave: rgba(26, 43, 69, 0.08);
-  --cor-borda: #E5E7EB;
-  --cor-borda-forte: #CBD5E1;
+  /* ------------------------------------------------------------------------
+     3. PAPÉIS SEMÂNTICOS (use estes nos componentes novos)
+     ------------------------------------------------------------------------ */
+  --color-primary: var(--laranja-acao);
+  --color-primary-hover: var(--laranja-acao-hover);
+  --color-brand: var(--laranja-destaque);
+  --color-brand-dark: var(--azul-escuro);
 
-  /* Estados de Feedback */
+  --color-bg: var(--slate-50);
+  --color-surface: var(--slate-0);
+  --color-surface-muted: var(--slate-100);
+  --color-border: var(--slate-200);
+  --color-border-strong: var(--slate-300);
+
+  --color-text: #111827;
+  --color-text-muted: var(--slate-600);   /* 7.0:1 sobre branco */
+  --color-text-subtle: var(--slate-500);  /* 5.7:1 branco · 5.4:1 fundo */
+  --color-text-inverse: #FFFFFF;
+  --color-link: var(--laranja-acao);
+
+  --focus-ring: 0 0 0 3px rgba(255, 140, 0, 0.45);
+  --focus-ring-danger: 0 0 0 3px rgba(185, 28, 28, 0.3);
+
+  /* ------------------------------------------------------------------------
+     4. FEEDBACK
+     ------------------------------------------------------------------------ */
   --cor-sucesso: #15803D;
   --cor-sucesso-bg: #DCFCE7;
   --cor-aviso: #B45309;
@@ -38,17 +77,40 @@
   --cor-info: #1D4ED8;
   --cor-info-bg: #DBEAFE;
 
-  /* Famílias & Escala Tipográfica */
+  /* ------------------------------------------------------------------------
+     5. STATUS DE DOMÍNIO (badges semânticos, contraste ≥ 4.5:1)
+        Item: Perdido · Encontrado · Devolvido · Outro · Arquivado
+        Reivindicação: Pendente · Em análise · Aprovada · Rejeitada ·
+                       Concluída · Cancelada
+     ------------------------------------------------------------------------ */
+  --status-perdido-fg: #B91C1C;     --status-perdido-bg: #FEECEC;
+  --status-encontrado-fg: #1D4ED8;  --status-encontrado-bg: #E8F0FE;
+  --status-devolvido-fg: #15803D;   --status-devolvido-bg: #E7F8EE;
+  --status-pendente-fg: #A04A03;    --status-pendente-bg: #FEF5E2;
+  --status-analise-fg: #6D28D9;     --status-analise-bg: #F1EBFE;
+  --status-neutro-fg: #475569;      --status-neutro-bg: #EEF1F5;
+
+  /* ------------------------------------------------------------------------
+     6. TIPOGRAFIA
+     ------------------------------------------------------------------------ */
   --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   --font-display: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, "Cascadia Mono", Consolas, "Liberation Mono", monospace;
+
   --text-xs: 0.75rem;
   --text-sm: 0.875rem;
   --text-base: 1rem;
   --text-lg: 1.125rem;
   --text-xl: 1.25rem;
   --text-2xl: 1.5rem;
+  --text-3xl: 1.875rem;
 
-  /* Espaçamentos */
+  --leading-tight: 1.25;
+  --leading-normal: 1.55;
+
+  /* ------------------------------------------------------------------------
+     7. ESPAÇAMENTO (escala de 4px)
+     ------------------------------------------------------------------------ */
   --space-1: 0.25rem;
   --space-2: 0.5rem;
   --space-3: 0.75rem;
@@ -56,106 +118,40 @@
   --space-5: 1.25rem;
   --space-6: 1.5rem;
   --space-8: 2rem;
+  --space-10: 2.5rem;
+  --space-12: 3rem;
 
-  /* Raios de Borda */
+  /* ------------------------------------------------------------------------
+     8. RAIOS, SOMBRAS E MOVIMENTO
+     ------------------------------------------------------------------------ */
+  --radius-xs: 6px;
   --radius-sm: 8px;
   --radius-md: 10px;
-  --radius-lg: 16px;
+  --radius-lg: 14px;
+  --radius-xl: 20px;
   --radius-pill: 9999px;
-  --border-radius-base: 12px;
-  --border-radius-lg: 16px;
 
-  /* Sombras & Elevação */
-  --box-shadow-subtle: 0 2px 10px rgba(26, 43, 69, 0.05);
-  --box-shadow-hover: 0 6px 18px rgba(26, 43, 69, 0.08);
-  --shadow-sm: 0 2px 6px rgba(26, 43, 69, 0.05);
-  --shadow-md: 0 6px 18px rgba(26, 43, 69, 0.08);
-  --shadow-lg: 0 12px 32px rgba(26, 43, 69, 0.14);
+  --shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.05);
+  --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
+  --shadow-md: 0 4px 12px rgba(15, 23, 42, 0.07), 0 2px 4px rgba(15, 23, 42, 0.04);
+  --shadow-lg: 0 16px 40px rgba(15, 23, 42, 0.12), 0 4px 10px rgba(15, 23, 42, 0.05);
 
-  /* Layout & Transições */
+  --ease: cubic-bezier(0.4, 0, 0.2, 1);
+  --duration-fast: 0.15s;
+  --duration: 0.22s;
+  --transition-speed: var(--duration);
+  --transition-base: all var(--duration) var(--ease);
+
+  /* ------------------------------------------------------------------------
+     9. LAYOUT E CAMADAS
+     ------------------------------------------------------------------------ */
   --header-height: 64px;
-  --topbar-height: 70px;
-  --bottom-nav-height: 62px;
-  --sidebar-width: 260px;
-  --transition-speed: 0.22s;
-  --transition-base: all 0.22s cubic-bezier(0.4, 0, 0.2, 1);
-}
+  --topbar-height: 64px;
+  --sidebar-width: 256px;
+  --bottom-nav-height: 64px;
+  --content-max: 1280px;
 
-/* ==========================================================================
-   COMPONENTE REUTILIZÁVEL: CAMPO DE SENHA COM ALTERNÂNCIA DE VISIBILIDADE
-   ========================================================================== */
-.password-container {
-  position: relative;
-  display: flex;
-  align-items: center;
-  width: 100%;
-  overflow: hidden;
-  border-radius: var(--radius-md);
-}
-
-.password-icon {
-  position: absolute;
-  left: 14px;
-  z-index: 2;
-  color: var(--texto-suave);
-  pointer-events: none;
-}
-
-.password-container input,
-.password-container input.form-control,
-.password-container input.form-control-custom {
-  width: 100%;
-  padding-left: 42px !important;
-  padding-right: 45px !important;
-  border-radius: var(--radius-md) !important;
-  box-sizing: border-box;
-}
-
-.campo-senha {
-  position: relative;
-  width: 100%;
-}
-
-.campo-senha input,
-.campo-senha .form-control,
-.campo-senha .form-control-custom {
-  width: 100%;
-  padding-right: 2.9rem !important;
-}
-
-.toggle-senha {
-  position: absolute;
-  right: 12px;
-  top: 50%;
-  transform: translateY(-50%);
-  background: transparent;
-  border: none;
-  border-radius: var(--radius-pill);
-  color: var(--laranja-foco);
-  cursor: pointer;
-  z-index: 5;
-  padding: 5px;
-  line-height: 1;
-}
-
-.toggle-senha i {
-  font-size: 19px;
-}
-
-.toggle-senha:hover {
-  color: var(--laranja-hover);
-}
-
-.toggle-senha:focus,
-.toggle-senha:active {
-  outline: none;
-  box-shadow: none;
-  background: transparent;
-}
-
-.password-container:focus-within .form-control-custom,
-.campo-senha:focus-within .form-control,
-.campo-senha:focus-within .form-control-custom {
-  border-color: var(--laranja-foco) !important;
-  box-shadow: 0 0 0 0.2rem rgba(255, 140, 0, 0.2) !important;
+  --z-sticky: 1020;
+  --z-drawer: 1045;
+  --z-toast: 1090;
 }

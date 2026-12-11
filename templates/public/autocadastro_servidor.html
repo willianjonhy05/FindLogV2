@@ -1,321 +1,159 @@
-{% load static %}
-<!DOCTYPE html>
-<html lang="pt-BR">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <meta http-equiv="X-UA-Compatible" content="ie=edge">
-  <meta name="theme-color" content="#1A2B45">
-  <meta name="description" content="Autocadastro de Servidor - FindLog: Gestão Inteligente de Achados e Perdidos">
+{% extends "public/base_auth.html" %}
+{% comment %}
+  Autocadastro de servidor via link/QR Code de convite da instituição.
+  Campos: nome · email · sala · cpf · telefone · codigo · data_nascimento ·
+          senha · confirmar_senha
+{% endcomment %}
 
-  <title>Cadastro de Servidor | {{ instituicao.nome }} - FindLog</title>
+{% block title %}Cadastro de servidor{% endblock %}
+{% block auth_width %}auth-wide{% endblock %}
 
-  <!-- Google Fonts: Inter -->
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+{% block auth_top_action %}
+  <a href="{% url 'login' %}" class="btn btn-ghost btn-sm">
+    <i class="bi bi-box-arrow-in-right" aria-hidden="true"></i> Já tenho conta
+  </a>
+{% endblock %}
 
-  <!-- Bootstrap Icons & Bootstrap 5.3.3 -->
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
-  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+{% block auth_content %}
+<div class="auth-inst">
+  <span class="auth-inst-icon" aria-hidden="true"><i class="bi bi-building-check"></i></span>
+  <div class="min-w-0">
+    <span class="auth-inst-label">Vínculo institucional</span>
+    <strong class="auth-inst-name">{{ instituicao.nome }}</strong>
+    {% if instituicao.cnpj %}<span class="auth-inst-meta">CNPJ: <span class="cnpj-format">{{ instituicao.cnpj }}</span></span>{% endif %}
+  </div>
+</div>
 
-  <!-- Estilo Global FindLog -->
-  <link rel="stylesheet" href="{% static 'css/tokens.css' %}">
-  <link rel="stylesheet" href="{% static 'css/style.css' %}">
-  <link rel="stylesheet" href="{% static 'css/auto_cadastro_servidor.css' %}">
+<header class="auth-header auth-header-left">
+  <span class="status-badge status-encontrado has-icon"><i class="bi bi-person-badge" aria-hidden="true"></i> Cadastro de servidor</span>
+  <h1 class="auth-title">Acesso operacional</h1>
+  <p class="auth-subtitle">Cadastre suas credenciais para catalogar achados, gerenciar salas e atender a comunidade.</p>
+</header>
 
+<div class="alert alert-warning d-flex gap-2 align-items-start" role="note">
+  <i class="bi bi-shield-exclamation mt-1" aria-hidden="true"></i>
+  <div><strong>Aprovação necessária:</strong> sua conta passará pela homologação da administração da unidade antes de liberar o acesso ao painel.</div>
+</div>
 
-</head>
+{% if form.non_field_errors %}
+  <div class="alert alert-danger d-flex gap-2 align-items-start" role="alert">
+    <i class="bi bi-exclamation-octagon-fill mt-1" aria-hidden="true"></i>
+    <div>{% for error in form.non_field_errors %}<div>{{ error }}</div>{% endfor %}</div>
+  </div>
+{% endif %}
 
-<body>
+<form method="POST" action="{% url 'novo_servidor_instituicao' token %}" novalidate>
+  {% csrf_token %}
 
-  <!-- Topbar com Identidade Visual FindLog -->
-  <header class="auth-topbar">
-    <div class="container d-flex align-items-center justify-content-between px-3 px-md-4">
-      <a href="{% url 'home' %}" class="d-inline-flex align-items-center gap-2 text-decoration-none">
-        <span class="logo-icon-wrapper" style="width: 36px; height: 36px; background: linear-gradient(135deg, var(--laranja-destaque), var(--laranja-hover)); border-radius: 9px; display: grid; place-items: center; color: #fff; font-size: 1.1rem;">
-          <i class="bi bi-shield-lock"></i>
-        </span>
-        <span class="logo-text text-white fw-bold fs-5">
-          Find<span class="logo-accent" style="color: var(--laranja-destaque);">Log</span>
-        </span>
-      </a>
+  <fieldset class="fl-form-section">
+    <legend class="fl-form-section-title">Dados pessoais</legend>
+    <div class="row g-3">
+      <div class="col-12">
+        <label for="id_nome" class="form-label">Nome completo <span class="text-danger" aria-hidden="true">*</span></label>
+        <input type="text" name="nome" id="id_nome" autocomplete="name"
+               class="form-control {% if form.nome.errors %}is-invalid{% endif %}"
+               value="{{ form.nome.value|default:'' }}" placeholder="Ex.: Carlos Alberto de Souza" required>
+        {% for erro in form.nome.errors %}<div class="invalid-feedback d-block">{{ erro }}</div>{% endfor %}
+      </div>
 
-      <a href="{% url 'login' %}" class="auth-login-link">
-        <i class="bi bi-box-arrow-in-right"></i>
-        <span>Já tenho conta</span>
-      </a>
-    </div>
-  </header>
+      <div class="col-12 col-md-6">
+        <label for="id_cpf" class="form-label">CPF <span class="text-danger" aria-hidden="true">*</span></label>
+        <input type="text" name="cpf" id="id_cpf" inputmode="numeric"
+               class="form-control cpf-format {% if form.cpf.errors %}is-invalid{% endif %}"
+               value="{{ form.cpf.value|default:'' }}" placeholder="000.000.000-00" required>
+        {% for erro in form.cpf.errors %}<div class="invalid-feedback d-block">{{ erro }}</div>{% endfor %}
+      </div>
 
-  <!-- Área Principal de Conteúdo -->
-  <main class="auth-main-wrapper">
-    <div class="auth-card">
-      <div class="auth-card-body">
-
-        <!-- Banner Institucional de Vinculação -->
-        <div class="auth-inst-banner">
-          <div class="auth-inst-icon">
-            <i class="bi bi-building-check"></i>
-          </div>
-          <div>
-            <div class="auth-inst-title">Vínculo Institucional</div>
-            <h2 class="auth-inst-name">{{ instituicao.nome }}</h2>
-            {% if instituicao.cnpj %}
-              <div class="text-secondary small" style="font-size: 0.75rem;">CNPJ: {{ instituicao.cnpj }}</div>
-            {% endif %}
-          </div>
-        </div>
-
-        <!-- Banner Informativo de Homologação / Aprovação do Servidor -->
-        <div class="auth-approval-notice">
-          <i class="bi bi-shield-exclamation auth-approval-icon"></i>
-          <p class="auth-approval-text">
-            <strong>Atenção Servidor:</strong> Por diretrizes de segurança institucional, sua conta passará pela homologação da administração da unidade antes de liberar o acesso operacional ao painel.
-          </p>
-        </div>
-
-        <!-- Título da Tela -->
-        <div class="mb-3">
-          <span class="section-tag badge mb-2" style="background-color: rgba(26, 43, 69, 0.08); color: var(--azul-escuro); border: 1px solid rgba(26, 43, 69, 0.15); font-size: 0.75rem; padding: 0.35rem 0.65rem;">
-            <i class="bi bi-person-badge me-1"></i> Cadastro de Servidor Público
-          </span>
-          <h1 class="h4 fw-bold" style="color: var(--azul-escuro); letter-spacing: -0.02em;">Acesso Operacional</h1>
-          <p class="text-secondary small mb-0">Cadastre suas credenciais para gerenciar salas, catalogar achados e atender cidadãos.</p>
-        </div>
-
-        <!-- Mensagens Django (Toasts/Alerts) -->
-        {% if messages %}
-          <div class="mb-3">
-            {% for message in messages %}
-              <div class="alert alert-{% if message.tags == 'error' %}danger{% else %}{{ message.tags }}{% endif %} alert-dismissible fade show shadow-sm" role="alert">
-                <div class="d-flex align-items-center gap-2">
-                  <i class="bi bi-info-circle-fill"></i>
-                  <span>{{ message }}</span>
-                </div>
-                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Fechar"></button>
-              </div>
-            {% endfor %}
-          </div>
-        {% endif %}
-
-        <!-- Erros Globais do Formulário -->
-        {% if form.non_field_errors %}
-          <div class="alert alert-danger shadow-sm py-2 px-3 mb-3 small" role="alert">
-            <div class="d-flex align-items-center gap-2">
-              <i class="bi bi-exclamation-triangle-fill flex-shrink-0"></i>
-              <div>
-                {% for error in form.non_field_errors %}
-                  <div>{{ error }}</div>
-                {% endfor %}
-              </div>
-            </div>
-          </div>
-        {% endif %}
-
-        <!-- Formulário de Autocadastro de Servidor -->
-        <form method="POST" action="{% url 'novo_servidor_instituicao' token %}" novalidate>
-          {% csrf_token %}
-
-          <div class="row g-3">
-            
-            <!-- Nome Completo -->
-            <div class="col-12">
-              <label for="id_nome" class="form-label form-label-custom">
-                Nome Completo <span class="text-danger">*</span>
-              </label>
-              <input type="text" 
-                     name="nome" 
-                     id="id_nome" 
-                     class="form-control form-control-custom {% if form.nome.errors %}is-invalid{% endif %}" 
-                     value="{{ form.nome.value|default:'' }}" 
-                     placeholder="Ex: Carlos Alberto de Souza"
-                     required>
-              {% for erro in form.nome.errors %}
-                <div class="invalid-feedback d-block fw-medium">{{ erro }}</div>
-              {% endfor %}
-            </div>
-
-            <!-- E-mail Institucional -->
-            <div class="col-12">
-              <label for="id_email" class="form-label form-label-custom">
-                E-mail Funcional / Institucional <span class="text-danger">*</span>
-              </label>
-              <input type="email" 
-                     name="email" 
-                     id="id_email" 
-                     class="form-control form-control-custom {% if form.email.errors %}is-invalid{% endif %}" 
-                     value="{{ form.email.value|default:'' }}" 
-                     placeholder="servidor@instituicao.gov.br"
-                     required>
-              {% for erro in form.email.errors %}
-                <div class="invalid-feedback d-block fw-medium">{{ erro }}</div>
-              {% endfor %}
-              <div class="auth-field-help">Dê preferência ao seu endereço de e-mail corporativo ou institucional.</div>
-            </div>
-
-            <!-- Sala / Setor de Atuação (Específico do Servidor) -->
-            <div class="col-12">
-              <label for="id_sala" class="form-label form-label-custom">
-                Sala / Setor de Lotação <span class="text-danger">*</span>
-              </label>
-              <select name="sala" 
-                      id="id_sala" 
-                      class="form-select form-select-custom {% if form.sala.errors %}is-invalid{% endif %}" 
-                      required>
-                {% for choice in form.sala.field.choices %}
-                  <option value="{{ choice.0 }}" {% if form.sala.value|stringformat:"s" == choice.0|stringformat:"s" %}selected{% endif %}>
-                    {{ choice.1 }}
-                  </option>
-                {% endfor %}
-              </select>
-              {% for erro in form.sala.errors %}
-                <div class="invalid-feedback d-block fw-medium">{{ erro }}</div>
-              {% endfor %}
-              <div class="auth-field-help">Indique o ambiente ou departamento onde você desempenha suas atividades.</div>
-            </div>
-
-            <!-- CPF (Com máscara) -->
-            <div class="col-12 col-md-6">
-              <label for="id_cpf" class="form-label form-label-custom">
-                CPF <span class="text-danger">*</span>
-              </label>
-              <input type="text" 
-                     name="cpf" 
-                     id="id_cpf" 
-                     class="form-control form-control-custom cpf-format {% if form.cpf.errors %}is-invalid{% endif %}" 
-                     value="{{ form.cpf.value|default:'' }}" 
-                     placeholder="000.000.000-00" 
-                     inputmode="numeric"
-                     required>
-              {% for erro in form.cpf.errors %}
-                <div class="invalid-feedback d-block fw-medium">{{ erro }}</div>
-              {% endfor %}
-            </div>
-
-            <!-- Telefone / Ramal (Com máscara) -->
-            <div class="col-12 col-md-6">
-              <label for="id_telefone" class="form-label form-label-custom">Telefone / Ramal</label>
-              <input type="text" 
-                     name="telefone" 
-                     id="id_telefone" 
-                     class="form-control form-control-custom telefone-format {% if form.telefone.errors %}is-invalid{% endif %}" 
-                     value="{{ form.telefone.value|default:'' }}" 
-                     placeholder="(00) 00000-0000"
-                     inputmode="tel">
-              {% for erro in form.telefone.errors %}
-                <div class="invalid-feedback d-block fw-medium">{{ erro }}</div>
-              {% endfor %}
-            </div>
-
-            <!-- Matrícula / SIAPE -->
-            <div class="col-12 col-md-6">
-              <label for="id_codigo" class="form-label form-label-custom">Matrícula SIAPE ou Funcional</label>
-              <input type="text" 
-                     name="codigo" 
-                     id="id_codigo" 
-                     class="form-control form-control-custom {% if form.codigo.errors %}is-invalid{% endif %}" 
-                     value="{{ form.codigo.value|default:'' }}" 
-                     placeholder="Ex: 1982341">
-              {% for erro in form.codigo.errors %}
-                <div class="invalid-feedback d-block fw-medium">{{ erro }}</div>
-              {% endfor %}
-            </div>
-
-            <!-- Data de Nascimento -->
-            <div class="col-12 col-md-6">
-              <label for="id_data_nascimento" class="form-label form-label-custom">Data de Nascimento</label>
-              <input type="date" 
-                     name="data_nascimento" 
-                     id="id_data_nascimento" 
-                     class="form-control form-control-custom {% if form.data_nascimento.errors %}is-invalid{% endif %}" 
-                     value="{{ form.data_nascimento.value|default:'' }}">
-              {% for erro in form.data_nascimento.errors %}
-                <div class="invalid-feedback d-block fw-medium">{{ erro }}</div>
-              {% endfor %}
-            </div>
-
-            <!-- Senha -->
-            <div class="col-12 col-md-6">
-              <label for="id_senha" class="form-label form-label-custom">
-                Crie uma Senha <span class="text-danger">*</span>
-              </label>
-              <div class="auth-input-group">
-                <input type="password" 
-                       name="senha" 
-                       id="id_senha" 
-                       class="form-control form-control-custom auth-password-input {% if form.senha.errors %}is-invalid{% endif %}" 
-                       placeholder="Mínimo de 8 caracteres"
-                       required>
-                <button type="button" class="auth-password-toggle" data-target="id_senha" aria-label="Alternar visibilidade da senha">
-                  <i class="bi bi-eye"></i>
-                </button>
-              </div>
-              {% for erro in form.senha.errors %}
-                <div class="invalid-feedback d-block fw-medium">{{ erro }}</div>
-              {% endfor %}
-            </div>
-
-            <!-- Confirmar Senha -->
-            <div class="col-12 col-md-6">
-              <label for="id_confirmar_senha" class="form-label form-label-custom">
-                Confirme sua Senha <span class="text-danger">*</span>
-              </label>
-              <div class="auth-input-group">
-                <input type="password" 
-                       name="confirmar_senha" 
-                       id="id_confirmar_senha" 
-                       class="form-control form-control-custom auth-password-input {% if form.confirmar_senha.errors %}is-invalid{% endif %}" 
-                       placeholder="Repita a senha criada"
-                       required>
-                <button type="button" class="auth-password-toggle" data-target="id_confirmar_senha" aria-label="Alternar visibilidade da senha">
-                  <i class="bi bi-eye"></i>
-                </button>
-              </div>
-              {% for erro in form.confirmar_senha.errors %}
-                <div class="invalid-feedback d-block fw-medium">{{ erro }}</div>
-              {% endfor %}
-            </div>
-
-          </div>
-
-          <!-- Botão de Ação -->
-          <div class="mt-4 pt-2">
-            <button type="submit" class="btn btn-primary-custom w-100 shadow-sm" style="min-height: 46px; font-size: 1rem;">
-              <i class="bi bi-send-check me-1"></i> Solicitar Cadastro de Servidor
-            </button>
-          </div>
-
-          <!-- Termos e Responsabilidade -->
-          <p class="text-center text-secondary small mt-3 mb-0" style="font-size: 0.78rem;">
-            O acesso às dependências virtuais do FindLog exige responsabilidade com o inventário público. Seus registros ficarão sujeitos à auditoria interna.
-          </p>
-
-        </form>
-
+      <div class="col-12 col-md-6">
+        <label for="id_data_nascimento" class="form-label">Data de nascimento</label>
+        <input type="date" name="data_nascimento" id="id_data_nascimento" autocomplete="bday"
+               class="form-control {% if form.data_nascimento.errors %}is-invalid{% endif %}"
+               value="{{ form.data_nascimento.value|default:'' }}">
+        {% for erro in form.data_nascimento.errors %}<div class="invalid-feedback d-block">{{ erro }}</div>{% endfor %}
       </div>
     </div>
-  </main>
+  </fieldset>
 
-  <!-- Rodapé Institucional -->
-    <footer class="auth-footer">
-        <div class="container px-3">
-          <div><strong>FindLog</strong> &bull; Gestão Inteligente de Achados e Perdidos</div>
-          <div class="mt-1 small text-muted">
-            Desenvolvido pela
-            <a href="https://primeiraclasse.dev.br"
-              target="_blank"
-              rel="noopener noreferrer"
-              class="text-reset text-decoration-none fw-semibold">
-              Equipe Primeira Classe de Desenvolvimento
-            </a>
-          </div>
+  <fieldset class="fl-form-section">
+    <legend class="fl-form-section-title">Contato e lotação</legend>
+    <div class="row g-3">
+      <div class="col-12">
+        <label for="id_email" class="form-label">E-mail funcional / institucional <span class="text-danger" aria-hidden="true">*</span></label>
+        <input type="email" name="email" id="id_email" autocomplete="email"
+               class="form-control {% if form.email.errors %}is-invalid{% endif %}"
+               value="{{ form.email.value|default:'' }}" placeholder="servidor@instituicao.gov.br"
+               aria-describedby="email-ajuda" required>
+        {% for erro in form.email.errors %}<div class="invalid-feedback d-block">{{ erro }}</div>{% endfor %}
+        <div id="email-ajuda" class="form-text">Dê preferência ao e-mail corporativo ou institucional.</div>
+      </div>
+
+      <div class="col-12">
+        <label for="id_sala" class="form-label">Sala / setor de lotação <span class="text-danger" aria-hidden="true">*</span></label>
+        <select name="sala" id="id_sala" aria-describedby="sala-ajuda"
+                class="form-select {% if form.sala.errors %}is-invalid{% endif %}" required>
+          {% for choice in form.sala.field.choices %}
+            <option value="{{ choice.0 }}" {% if form.sala.value|stringformat:"s" == choice.0|stringformat:"s" %}selected{% endif %}>{{ choice.1 }}</option>
+          {% endfor %}
+        </select>
+        {% for erro in form.sala.errors %}<div class="invalid-feedback d-block">{{ erro }}</div>{% endfor %}
+        <div id="sala-ajuda" class="form-text">Ambiente ou departamento onde você desempenha suas atividades.</div>
+      </div>
+
+      <div class="col-12 col-md-6">
+        <label for="id_telefone" class="form-label">Telefone / ramal</label>
+        <input type="text" name="telefone" id="id_telefone" inputmode="tel" autocomplete="tel"
+               class="form-control telefone-format {% if form.telefone.errors %}is-invalid{% endif %}"
+               value="{{ form.telefone.value|default:'' }}" placeholder="(00) 00000-0000">
+        {% for erro in form.telefone.errors %}<div class="invalid-feedback d-block">{{ erro }}</div>{% endfor %}
+      </div>
+
+      <div class="col-12 col-md-6">
+        <label for="id_codigo" class="form-label">Matrícula SIAPE ou funcional</label>
+        <input type="text" name="codigo" id="id_codigo"
+               class="form-control {% if form.codigo.errors %}is-invalid{% endif %}"
+               value="{{ form.codigo.value|default:'' }}" placeholder="Ex.: 1982341">
+        {% for erro in form.codigo.errors %}<div class="invalid-feedback d-block">{{ erro }}</div>{% endfor %}
+      </div>
+    </div>
+  </fieldset>
+
+  <fieldset class="fl-form-section">
+    <legend class="fl-form-section-title">Senha de acesso</legend>
+    <div class="row g-3">
+      <div class="col-12 col-md-6">
+        <label for="id_senha" class="form-label">Crie uma senha <span class="text-danger" aria-hidden="true">*</span></label>
+        <div class="campo-senha">
+          <input type="password" name="senha" id="id_senha" autocomplete="new-password"
+                 class="form-control {% if form.senha.errors %}is-invalid{% endif %}"
+                 placeholder="Mínimo de 8 caracteres" required>
+          <button type="button" class="toggle-senha" data-target="id_senha" aria-label="Mostrar senha" aria-pressed="false">
+            <i class="bi bi-eye" aria-hidden="true"></i>
+          </button>
         </div>
-      </footer>
+        {% for erro in form.senha.errors %}<div class="invalid-feedback d-block">{{ erro }}</div>{% endfor %}
+      </div>
 
-  <!-- Scripts: Bootstrap, Formatação e Alternador de Senha -->
-  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-  <script src="{% static 'js/formatar_dados.js' %}"></script>
-  <script src="{% static 'js/auth-password-toggle.js' %}"></script>
-</body>
-</html>
+      <div class="col-12 col-md-6">
+        <label for="id_confirmar_senha" class="form-label">Confirme a senha <span class="text-danger" aria-hidden="true">*</span></label>
+        <div class="campo-senha">
+          <input type="password" name="confirmar_senha" id="id_confirmar_senha" autocomplete="new-password"
+                 class="form-control {% if form.confirmar_senha.errors %}is-invalid{% endif %}"
+                 placeholder="Repita a senha" required>
+          <button type="button" class="toggle-senha" data-target="id_confirmar_senha" aria-label="Mostrar senha" aria-pressed="false">
+            <i class="bi bi-eye" aria-hidden="true"></i>
+          </button>
+        </div>
+        {% for erro in form.confirmar_senha.errors %}<div class="invalid-feedback d-block">{{ erro }}</div>{% endfor %}
+      </div>
+    </div>
+  </fieldset>
+
+  <button type="submit" class="btn btn-primary btn-lg w-100 mt-4">
+    <i class="bi bi-send-check" aria-hidden="true"></i> Solicitar cadastro de servidor
+  </button>
+
+  <p class="auth-note">
+    O acesso ao FindLog exige responsabilidade com o inventário público. Seus registros ficarão sujeitos à auditoria interna.
+  </p>
+</form>
+{% endblock %}

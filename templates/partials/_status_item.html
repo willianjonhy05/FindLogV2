@@ -1,0 +1,2 @@
+{% comment %}Badge de status de Item. Parâmetro: item{% endcomment %}
+{% if item.status == 1 %}<span class="status-badge status-perdido">Perdido</span>{% elif item.status == 2 %}<span class="status-badge status-encontrado">Encontrado</span>{% elif item.status == 3 %}<span class="status-badge status-devolvido">Devolvido</span>{% elif item.status == 5 %}<span class="status-badge status-arquivado">Arquivado</span>{% else %}<span class="status-badge status-outro">{{ item.get_status_display|default:"Outro" }}</span>{% endif %}

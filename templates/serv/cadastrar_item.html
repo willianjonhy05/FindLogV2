@@ -1,310 +1,114 @@
 {% extends "serv/base.html" %}
-{% load static %}
+{% comment %}
+  Registro rápido de item encontrado (meta: < 30 s no celular).
+  1) obrigatórios · 2) localização e guarda (pré-preenchidos) ·
+  3) características secundárias recolhidas (#collapseCaracteristicasSecundarias).
+  Campos renderizados pelos widgets do form (foto com accept="image/*" e
+  capture="environment" para abrir a câmera traseira).
+  Prévia da foto e orientação LGPD: pages.js (FindLog.pages["item-form"]).
+{% endcomment %}
 
-{% block title %}Cadastrar Item | {{ instituicao.nome }}{% endblock %}
-
-{% block extra_head %}
-<link rel="stylesheet" href="{% static 'css/cadastrar_item.css' %}">
-{% endblock %}
+{% block title %}Registrar item | {{ instituicao.nome }}{% endblock %}
+{% block page_id %}item-form{% endblock %}
 
 {% block content %}
-<div class="container-fluid px-0">
+<header class="fl-page-header">
+  <div>
+    <ol class="fl-breadcrumb">
+      <li><a href="{% url 'servidor_listar_itens' %}">Itens</a></li>
+      <li aria-current="page">Registrar</li>
+    </ol>
+    <h1 class="fl-page-title">Registrar item encontrado</h1>
+    <p class="fl-page-subtitle">{{ request.session.instituicao_nome|default:instituicao.nome }}</p>
+  </div>
+  <div class="fl-page-actions">
+    <button type="button" class="btn btn-ghost" data-bs-toggle="modal" data-bs-target="#modalOrientacaoCadastroItem">
+      <i class="bi bi-shield-exclamation" aria-hidden="true"></i> Boas práticas
+    </button>
+  </div>
+</header>
 
-    <!-- CABEÇALHO HERO -->
-    <section class="dash-hero-card mb-4">
-        <div class="row align-items-center g-3">
-            <div class="col-12 col-lg-7">
-                <div class="d-flex align-items-center gap-3">
-                    <div class="dash-hero-icon d-none d-sm-grid">
-                        <i class="bi bi-box-seam"></i>
-                    </div>
-                    <div>
-                        <h1 class="dash-hero-title">
-                            Cadastrar Item
-                        </h1>
-                        <p class="dash-hero-subtitle">
-                            Gestão operacional de <strong>{{ request.session.instituicao_nome|default:instituicao.nome }}</strong>
-                        </p>
-                    </div>
-                </div>
-            </div>
+<form method="POST" action="{% url 'servidor_cadastra_item' %}" enctype="multipart/form-data" novalidate class="fl-stack">
+  {% csrf_token %}
+  {{ form.foto.id_for_label|json_script:"itemFotoInputId" }}
 
-            <!-- Botões de Ação Rápida no Hero -->
-            <div class="col-12 col-lg-5 text-start text-lg-end">
-                <div class="d-flex flex-wrap gap-2 justify-content-lg-end">
-                    <button type="button"
-                            class="dash-btn-hero btn-outline-warning text-dark flex-fill flex-sm-grow-0"
-                            data-bs-toggle="modal"
-                            data-bs-target="#modalOrientacaoCadastroItem">
-                        <i class="bi bi-shield-exclamation text-warning-emphasis"></i> Boas Práticas
-                    </button>
-                    <a href="{% url 'servidor_listar_itens' %}" class="dash-btn-hero btn-secondary-custom flex-fill flex-sm-grow-0">
-                        <i class="bi bi-arrow-left"></i> Listar Itens
-                    </a>
-                </div>
-            </div>
+  {% if form.non_field_errors %}
+    <div class="alert alert-danger mb-0" role="alert">{% for erro in form.non_field_errors %}<div>{{ erro }}</div>{% endfor %}</div>
+  {% endif %}
+
+  <section class="fl-card fl-card-body">
+    <h2 class="fl-form-section-title">Informações obrigatórias</h2>
+    <div class="row g-3">
+      <div class="col-md-6">{% include "partials/_field.html" with field=form.nome label="Identificação / nome do item" required=True %}</div>
+      <div class="col-sm-6 col-md-3">
+        {% include "partials/_field.html" with field=form.categoria label="Categoria" required=True %}
+        <datalist id="lista-categorias-item">{% for nome_cat in form.opcoes_datalist_categorias %}<option value="{{ nome_cat }}"></option>{% endfor %}</datalist>
+      </div>
+      <div class="col-sm-6 col-md-3">{% include "partials/_field.html" with field=form.status label="Status inicial" required=True %}</div>
+
+      <div class="col-md-6">
+        {% include "partials/_field.html" with field=form.foto label="Fotografia do objeto" icon="bi-camera" required=True help="No celular, toque para fotografar com a câmera traseira ou escolher da galeria." %}
+        <div id="itemFotoPreview" class="media-frame media-frame-sm mt-2 d-none">
+          <img id="itemFotoPreviewImg" src="" alt="Pré-visualização da foto">
         </div>
-    </section>
-
-    <!-- MENSAGENS FLASH E ERROS GLOBAIS -->
-    {% if messages %}
-        <div class="mb-3">
-            {% for message in messages %}
-                <div class="alert alert-{% if message.tags == 'error' %}danger{% else %}{{ message.tags }}{% endif %} alert-dismissible fade show" role="alert">
-                    {{ message }}
-                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-                </div>
-            {% endfor %}
-        </div>
-    {% endif %}
-
-    {% if form.non_field_errors %}
-        <div class="alert alert-danger alert-dismissible fade show mb-3" role="alert">
-            {% for erro in form.non_field_errors %}
-                <div><i class="bi bi-exclamation-triangle-fill me-2"></i>{{ erro }}</div>
-            {% endfor %}
-            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-        </div>
-    {% endif %}
-
-    <!-- FORMULÁRIO -->
-    <div class="card table-card p-4">
-        <form method="POST" action="{% url 'servidor_cadastra_item' %}" enctype="multipart/form-data" novalidate>
-            {% csrf_token %}
-
-            <!-- ============================================================
-                 BLOCO 1: CAMPOS OBRIGATÓRIOS (NA FRENTE)
-                 ============================================================ -->
-            <fieldset class="border rounded-3 p-3 p-md-4 mb-4">
-                <legend class="float-none w-auto px-2 fs-6 fw-bold text-primary d-flex align-items-center gap-2">
-                    <i class="bi bi-asterisk text-danger"></i>
-                    <span>Informações Obrigatórias do Registro</span>
-                </legend>
-
-                <div class="row g-3">
-                    <div class="col-12 col-md-6">
-                        <label for="{{ form.nome.id_for_label }}" class="form-label form-label-custom">
-                            Identificação / Nome do Item <span class="text-danger">*</span>
-                        </label>
-                        {{ form.nome }}
-                        {% for erro in form.nome.errors %}<div class="invalid-feedback d-block">{{ erro }}</div>{% endfor %}
-                    </div>
-
-                    <div class="col-12 col-md-3">
-                        <label for="{{ form.categoria.id_for_label }}" class="form-label form-label-custom">
-                            Categoria <span class="text-danger">*</span>
-                        </label>
-                        {{ form.categoria }}
-                        <datalist id="lista-categorias-item">
-                            {% for nome_cat in form.opcoes_datalist_categorias %}
-                                <option value="{{ nome_cat }}"></option>
-                            {% endfor %}
-                        </datalist>
-                        {% for erro in form.categoria.errors %}<div class="invalid-feedback d-block">{{ erro }}</div>{% endfor %}
-                    </div>
-
-                    <div class="col-12 col-md-3">
-                        <label for="{{ form.status.id_for_label }}" class="form-label form-label-custom">
-                            Status Inicial <span class="text-danger">*</span>
-                        </label>
-                        {{ form.status }}
-                        {% for erro in form.status.errors %}<div class="invalid-feedback d-block">{{ erro }}</div>{% endfor %}
-                    </div>
-
-                    <!-- Fotografia obrigatória -->
-                    <div class="col-12 col-md-6">
-                        <label for="{{ form.foto.id_for_label }}" class="form-label form-label-custom">
-                            <i class="bi bi-camera-fill me-1 text-primary"></i> Fotografia do Objeto <span class="text-danger">*</span>
-                        </label>
-                        {{ form.foto }}
-                        <div class="form-text small text-muted">
-                            No celular, toque para tirar uma foto na hora com a câmera traseira ou escolher da galeria.
-                        </div>
-                        {% for erro in form.foto.errors %}<div class="invalid-feedback d-block">{{ erro }}</div>{% endfor %}
-
-                        <!-- Pré-visualização da foto capturada -->
-                        <div id="previewFotoContainer" class="mt-2 d-none">
-                            <img id="previewFotoImg" src="" alt="Pré-visualização da foto" class="img-thumbnail rounded" style="max-height: 160px;">
-                        </div>
-                    </div>
-
-                    <!-- Descrição detalhada obrigatória -->
-                    <div class="col-12 col-md-6">
-                        <label for="{{ form.descricao.id_for_label }}" class="form-label form-label-custom">
-                            Descrição Detalhada / Avarias <span class="text-danger">*</span>
-                        </label>
-                        {{ form.descricao }}
-                        <div class="form-text small text-muted">
-                            Evite expor senhas, números de documentos ou marcas exclusivas que servirão de prova na reivindicação.
-                        </div>
-                        {% for erro in form.descricao.errors %}<div class="invalid-feedback d-block">{{ erro }}</div>{% endfor %}
-
-                        <div class="form-check form-switch mt-3 p-3 rounded-3 bg-warning-subtle border border-warning-subtle">
-                            {{ form.contem_dados_sensiveis }}
-                            <label class="form-check-label fw-semibold text-dark ms-1" for="{{ form.contem_dados_sensiveis.id_for_label }}">
-                                <i class="bi bi-shield-lock-fill text-warning-emphasis me-1"></i>
-                                Contém dados pessoais sensíveis (LGPD: RG, CPF, cartão, crachá)
-                            </label>
-                            <div class="form-text small text-dark opacity-75">
-                                Quando marcado, a foto original e os detalhes específicos ficam ocultos na vitrine pública.
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </fieldset>
-
-            <!-- ============================================================
-                 BLOCO 2: LOCALIZAÇÃO E GUARDA (PRÉ-PREENCHIDOS / RÁPIDOS)
-                 ============================================================ -->
-            <fieldset class="border rounded-3 p-3 p-md-4 mb-3">
-                <legend class="float-none w-auto px-2 fs-6 fw-bold text-secondary d-flex align-items-center gap-2">
-                    <i class="bi bi-geo-alt-fill text-primary"></i>
-                    <span>Localização, Guarda e Horário</span>
-                    <span class="badge bg-light text-secondary border fw-normal">Pré-preenchido</span>
-                </legend>
-
-                <div class="row g-3">
-                    <div class="col-12 col-md-6">
-                        <label for="{{ form.local.id_for_label }}" class="form-label form-label-custom">Local onde foi Encontrado</label>
-                        {{ form.local }}
-                        {% for erro in form.local.errors %}<div class="invalid-feedback d-block">{{ erro }}</div>{% endfor %}
-                    </div>
-
-                    <div class="col-12 col-md-6">
-                        <label for="{{ form.local_guardado.id_for_label }}" class="form-label form-label-custom">Local onde está Guardado</label>
-                        {{ form.local_guardado }}
-                        {% for erro in form.local_guardado.errors %}<div class="invalid-feedback d-block">{{ erro }}</div>{% endfor %}
-                    </div>
-
-                    <div class="col-12 col-md-6">
-                        <label for="{{ form.data_hora_encontrado.id_for_label }}" class="form-label form-label-custom">Data e Hora em que foi Encontrado</label>
-                        {{ form.data_hora_encontrado }}
-                        {% for erro in form.data_hora_encontrado.errors %}<div class="invalid-feedback d-block">{{ erro }}</div>{% endfor %}
-                    </div>
-
-                    <div class="col-12 col-md-6">
-                        <label for="{{ form.servidor_guarda.id_for_label }}" class="form-label form-label-custom">Servidor Responsável pela Guarda Atual</label>
-                        {{ form.servidor_guarda }}
-                        {% for erro in form.servidor_guarda.errors %}<div class="invalid-feedback d-block">{{ erro }}</div>{% endfor %}
-                    </div>
-
-                    <!-- Datalist compartilhado para Local Encontrado e Local Guardado -->
-                    <datalist id="lista-salas-item">
-                        {% for rotulo_sala in form.opcoes_datalist_salas %}
-                            <option value="{{ rotulo_sala }}"></option>
-                        {% endfor %}
-                    </datalist>
-                </div>
-            </fieldset>
-
-            <!-- ============================================================
-                 BLOCO 3: CARACTERÍSTICAS FÍSICAS SECUNDÁRIAS (RECOLHIDO PARA CADASTRO < 30s)
-                 ============================================================ -->
-            <div class="mb-4">
-                <button class="btn btn-outline-secondary w-100 d-flex justify-content-between align-items-center py-2 px-3 rounded-3"
-                        type="button"
-                        data-bs-toggle="collapse"
-                        data-bs-target="#collapseCaracteristicasSecundarias"
-                        aria-expanded="{% if form.marca_ou_modelo.errors or form.cor.errors or form.tamanho.errors or form.material.errors %}true{% else %}false{% endif %}"
-                        aria-controls="collapseCaracteristicasSecundarias">
-                    <span class="fw-semibold small">
-                        <i class="bi bi-sliders text-primary me-2"></i>
-                        Características físicas adicionais (opcional — recolhido para agilizar o registro)
-                    </span>
-                    <i class="bi bi-chevron-down"></i>
-                </button>
-
-                <div class="collapse {% if form.marca_ou_modelo.errors or form.cor.errors or form.tamanho.errors or form.material.errors %}show{% endif %} mt-2"
-                     id="collapseCaracteristicasSecundarias">
-                    <fieldset class="border rounded-3 p-3 p-md-4 mb-0">
-                        <div class="row g-3">
-                            <div class="col-12 col-md-3">
-                                <label for="{{ form.marca_ou_modelo.id_for_label }}" class="form-label form-label-custom">Marca ou Modelo</label>
-                                {{ form.marca_ou_modelo }}
-                                {% for erro in form.marca_ou_modelo.errors %}<div class="invalid-feedback d-block">{{ erro }}</div>{% endfor %}
-                            </div>
-
-                            <div class="col-12 col-md-3">
-                                <label for="{{ form.cor.id_for_label }}" class="form-label form-label-custom">Cor Predominante</label>
-                                {{ form.cor }}
-                                {% for erro in form.cor.errors %}<div class="invalid-feedback d-block">{{ erro }}</div>{% endfor %}
-                            </div>
-
-                            <div class="col-12 col-md-3">
-                                <label for="{{ form.tamanho.id_for_label }}" class="form-label form-label-custom">Tamanho / Dimensões</label>
-                                {{ form.tamanho }}
-                                {% for erro in form.tamanho.errors %}<div class="invalid-feedback d-block">{{ erro }}</div>{% endfor %}
-                            </div>
-
-                            <div class="col-12 col-md-3">
-                                <label for="{{ form.material.id_for_label }}" class="form-label form-label-custom">Material</label>
-                                {{ form.material }}
-                                {% for erro in form.material.errors %}<div class="invalid-feedback d-block">{{ erro }}</div>{% endfor %}
-                            </div>
-                        </div>
-                    </fieldset>
-                </div>
-            </div>
-
-            <div class="d-flex justify-content-end gap-2">
-                <a href="{% url 'servidor_listar_itens' %}" class="btn btn-secondary-custom">Cancelar</a>
-                <button type="submit" class="btn btn-primary-custom">
-                    <i class="bi bi-check-circle-fill me-1"></i> Concluir Cadastro
-                </button>
-            </div>
-        </form>
+      </div>
+      <div class="col-md-6 fl-stack">
+        {% include "partials/_field.html" with field=form.descricao label="Descrição detalhada / avarias" required=True help="Evite expor senhas, números de documentos ou marcas exclusivas que servirão de prova na reivindicação." %}
+        {% include "serv/partials/_item_lgpd.html" %}
+      </div>
     </div>
+  </section>
 
-</div>
+  <section class="fl-card fl-card-body">
+    <h2 class="fl-form-section-title d-flex align-items-center gap-2">Localização, guarda e horário <span class="status-badge status-outro">Pré-preenchido</span></h2>
+    <div class="row g-3">
+      <div class="col-md-6">{% include "partials/_field.html" with field=form.local label="Local onde foi encontrado" %}</div>
+      <div class="col-md-6">{% include "partials/_field.html" with field=form.local_guardado label="Local onde está guardado" %}</div>
+      <div class="col-md-6">{% include "partials/_field.html" with field=form.data_hora_encontrado label="Data e hora em que foi encontrado" %}</div>
+      <div class="col-md-6">{% include "partials/_field.html" with field=form.servidor_guarda label="Servidor responsável pela guarda" %}</div>
+      <datalist id="lista-salas-item">{% for rotulo_sala in form.opcoes_datalist_salas %}<option value="{{ rotulo_sala }}"></option>{% endfor %}</datalist>
+    </div>
+  </section>
 
-<!-- ====================================================================
-     MODAL DE ALERTA: PROTEÇÃO DE DADOS SENSÍVEIS E COMPROVAÇÃO DE POSSE
-     ==================================================================== -->
+  <section class="fl-card">
+    <button class="collapse-toggle" type="button" data-bs-toggle="collapse" data-bs-target="#collapseCaracteristicasSecundarias"
+            aria-expanded="{% if form.marca_ou_modelo.errors or form.cor.errors or form.tamanho.errors or form.material.errors %}true{% else %}false{% endif %}" aria-controls="collapseCaracteristicasSecundarias">
+      <span><i class="bi bi-sliders" aria-hidden="true"></i> Características físicas adicionais <span class="text-subtle fw-normal">(opcional)</span></span>
+      <i class="bi bi-chevron-down" aria-hidden="true"></i>
+    </button>
+    <div class="collapse {% if form.marca_ou_modelo.errors or form.cor.errors or form.tamanho.errors or form.material.errors %}show{% endif %}" id="collapseCaracteristicasSecundarias">
+      <div class="fl-card-body pt-0">{% include "serv/partials/_item_caracteristicas.html" %}</div>
+    </div>
+  </section>
+
+  <div class="fl-form-actions">
+    <a href="{% url 'servidor_listar_itens' %}" class="btn btn-secondary-custom">Cancelar</a>
+    <button type="submit" class="btn btn-primary"><i class="bi bi-check2-circle" aria-hidden="true"></i> Concluir registro</button>
+  </div>
+</form>
+
 <div class="modal fade" id="modalOrientacaoCadastroItem" tabindex="-1" aria-labelledby="modalOrientacaoCadastroItemLabel" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content custom-modal-content border-0 shadow">
-            <div class="modal-header bg-warning-subtle border-bottom-0">
-                <h5 class="modal-title fw-bold text-dark d-flex align-items-center gap-2" id="modalOrientacaoCadastroItemLabel">
-                    <i class="bi bi-shield-exclamation text-warning-emphasis fs-4"></i>
-                    Atenção antes de registrar o item
-                </h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
-            </div>
-
-            <div class="modal-body p-4">
-                <p class="text-secondary small mb-3">
-                    Como a foto e a descrição ficarão visíveis no catálogo público da instituição, siga duas recomendações essenciais:
-                </p>
-
-                <div class="p-3 rounded-3 bg-light border mb-3">
-                    <h6 class="fw-bold text-danger mb-1">
-                        <i class="bi bi-person-vcard-fill me-1"></i> 1. Proteja Dados Sensíveis (LGPD)
-                    </h6>
-                    <p class="small text-dark mb-0">
-                        Em caso de <strong>documentos pessoais (RG, CPF, CNH)</strong> ou <strong>cartões bancários</strong>, cubra o número do documento, código de segurança (CVV), data de validade e assinatura antes de fotografar — ou cubra essas informações na imagem antes de enviar.
-                    </p>
-                </div>
-
-                <div class="p-3 rounded-3 bg-light border">
-                    <h6 class="fw-bold text-primary mb-1">
-                        <i class="bi bi-eye-slash-fill me-1"></i> 2. Preserve Detalhes Ocultos para Prova
-                    </h6>
-                    <p class="small text-dark mb-0">
-                        Não descreva nem fotografe todos os detalhes particulares do objeto (ex: adesivos internos, conteúdo de bolsos, papel de parede do celular, chaves específicas no molho). Guardar essas informações facilita confirmar quem é o verdadeiro proprietário na análise da reivindicação.
-                    </p>
-                </div>
-            </div>
-
-            <div class="modal-footer border-top-0 pt-0">
-                <button type="button" class="btn btn-primary-custom w-100" data-bs-dismiss="modal">
-                    <i class="bi bi-check2-circle me-1"></i> Entendi, continuar cadastro
-                </button>
-            </div>
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 class="modal-title fs-5" id="modalOrientacaoCadastroItemLabel"><i class="bi bi-shield-exclamation text-warning" aria-hidden="true"></i> Antes de registrar o item</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+      </div>
+      <div class="modal-body fl-stack">
+        <p class="small text-subtle mb-0">A foto e a descrição ficam visíveis no catálogo da instituição. Siga duas recomendações:</p>
+        <div class="info-callout">
+          <i class="bi bi-person-vcard info-callout-icon" aria-hidden="true"></i>
+          <div><strong class="info-callout-title">1. Proteja dados sensíveis (LGPD)</strong>Em <strong>documentos (RG, CPF, CNH)</strong> ou <strong>cartões bancários</strong>, cubra número, CVV, validade e assinatura antes de fotografar.</div>
         </div>
+        <div class="info-callout info-callout-neutral">
+          <i class="bi bi-eye-slash info-callout-icon" aria-hidden="true"></i>
+          <div><strong class="info-callout-title">2. Preserve detalhes ocultos para prova</strong>Não descreva nem fotografe todos os detalhes particulares (adesivos internos, conteúdo de bolsos, papel de parede do celular). Eles ajudam a confirmar o verdadeiro dono.</div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-primary w-100" data-bs-dismiss="modal">Entendi, continuar</button>
+      </div>
     </div>
+  </div>
 </div>
-{% endblock %}
-
-{% block extra_scripts %}
-<script src="{% static 'js/cadastrar_item.js' %}"></script>
 {% endblock %}

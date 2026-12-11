@@ -1,0 +1,24 @@
+Atue como um Engenheiro de Front-End Sênior e Especialista em UX/UI Design. Sua missão é refatorar e modernizar completamente toda a interface gráfica (Front-End) do **FindLog** (plataforma web multi-institucional de gestão de achados e perdidos desenvolvida em Python/Django com Bootstrap).
+
+### 1. Escopo e Restrições Críticas (O que NÃO alterar)
+- **Foco Exclusivo:** Modifique e reestruture **apenas** os arquivos de Front-End (`.html`, `.css` e `.js`).
+- **Integridade do Back-End Django:** Não altere arquivos `.py`, modelos, views, URLs ou regras de negócio. Preserve rigorosamente todas as template tags do Django (`{% extends %}`, `{% block %}`, `{% url %}`, `{% static %}`, `{% csrf_token %}`, loops `{% for %}`, condicionais `{% if %}` e variáveis de contexto `{{ ... }}`).
+- **Compatibilidade de Formulários e Autenticação:** Mantenha exatamente os mesmos atributos `name`, `id`, `method` e `action` de todos os inputs e formulários (incluindo o fluxo de login e autenticação integrada com o SUAP), garantindo que o envio de dados ao Django continue funcionando sem ajustes no servidor.
+- **Identidade Visual:** Preserve a paleta de cores oficial e o logotipo atual do FindLog (mantenha os caminhos dos arquivos de imagem/SVG da marca). Utilize a cor primária para ações principais e destaques estratégicos, aplicando tons neutros (branco, cinza-claro, ardósia) para superfícies, fundos e tipografia, garantindo alto contraste e legibilidade.
+
+### 2. Arquitetura e Unificação de Arquivos
+- **Consolidação de CSS e JS:** Elimine a fragmentação atual. Unifique os estilos dispersos em uma arquitetura limpa e centralizada (ex.: um arquivo base global `main.css` / `variables.css` utilizando CSS Custom Properties para cores, espaçamentos e sombras, e no máximo um arquivo complementar caso alguma tela específica exija). Faça o mesmo com o JavaScript, consolidando scripts repetidos em módulos limpos e reutilizáveis (`app.js`), removendo códigos mortos ou duplicados.
+- **Padronização de Templates:** Estruture um template base (`base.html`) robusto e modular (com navbar/sidebar responsiva, área de mensagens/alertas do Django estilizada e footer discreto) para que todas as páginas filhas herdem a mesma estrutura visual sem repetição de código.
+
+### 3. Diretrizes de UX/UI Design e Responsividade
+- **Estética Moderna e Profissional:** Crie uma interface limpa, institucional e contemporânea (estilo SaaS moderno), com hierarquia visual clara, tipografia legível, bordas suavizadas, espaçamento consistente (respiro entre elementos) e sombras sutis para profundidade.
+- **Responsividade Total (Mobile-First):** Garanta adaptação fluida em smartphones, tablets e desktops. Converta tabelas densas de itens perdidos/encontrados em layouts responsivos (cards em telas menores ou tabelas com rolagem horizontal elegante e colunas priorizadas).
+- **Usabilidade e Microinterações:**
+  - Destaque visualmente o status dos itens (ex.: *Perdido*, *Encontrado*, *Devolvido*, *Pendente*) por meio de badges semânticos com cores suaves e bom contraste.
+  - Aprimore a experiência de busca, filtros e cadastro de itens com feedbacks visuais claros (estados de `:hover`, `:focus`, validação visual no cliente, indicadores de carregamento no envio de formulários e estados vazios/empty states amigáveis quando não houver registros).
+  - Garanta acessibilidade básica (atributos `aria-*`, contraste adequado WCAG AA e navegação fluida por teclado).
+
+### 4. Como proceder na execução
+1. Primeiro, analise a árvore de diretórios e os templates HTML, CSS e JS atuais que eu fornecer para mapear todas as telas, variáveis de template e dependências.
+2. Apresente brevemente o plano de unificação dos arquivos CSS/JS e a nova estrutura do `base.html`.
+3. Em seguida, entregue o código completo, limpo, comentado e pronto para produção de cada arquivo novo ou refatorado, indicando exatamente o caminho onde deve ser salvo e quais arquivos antigos de CSS/JS podem ser removidos com segurança.

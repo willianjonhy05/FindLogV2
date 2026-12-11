@@ -1,0 +1,26 @@
+{% comment %}
+  Mensagens do framework de messages do Django, exibidas como toasts.
+  - Sucesso/info/aviso fecham sozinhas após 6s (pausam com hover/foco).
+  - Erros permanecem até o usuário fechar e são anunciados como role="alert".
+  O container #fl-toasts também recebe toasts criados via FindLog.toast().
+{% endcomment %}
+<div id="fl-toasts" class="fl-toasts" aria-live="polite" aria-relevant="additions">
+  {% for message in messages %}
+    {% if 'error' in message.tags or 'danger' in message.tags %}
+      <div class="fl-toast fl-toast-danger" role="alert">
+        <i class="bi bi-x-circle-fill fl-toast-icon" aria-hidden="true"></i>
+    {% elif 'success' in message.tags %}
+      <div class="fl-toast fl-toast-success" role="status">
+        <i class="bi bi-check-circle-fill fl-toast-icon" aria-hidden="true"></i>
+    {% elif 'warning' in message.tags %}
+      <div class="fl-toast fl-toast-warning" role="status">
+        <i class="bi bi-exclamation-triangle-fill fl-toast-icon" aria-hidden="true"></i>
+    {% else %}
+      <div class="fl-toast fl-toast-info" role="status">
+        <i class="bi bi-info-circle-fill fl-toast-icon" aria-hidden="true"></i>
+    {% endif %}
+        <div class="fl-toast-body">{{ message }}</div>
+        <button type="button" class="btn-close" aria-label="Fechar mensagem"></button>
+      </div>
+  {% endfor %}
+</div>

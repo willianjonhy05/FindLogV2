@@ -1,0 +1,27 @@
+{% comment %}
+  Cartão de convite de autocadastro (QR Code + link copiável).
+  Parâmetros: titulo · icon · badge · badge_class · texto · qrcode · link ·
+              input_id · download_name
+{% endcomment %}
+<article class="fl-card fl-card-body invite-card h-100">
+  <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+    <h3 class="fl-card-title fs-6 mb-0"><i class="bi {{ icon }} me-1" aria-hidden="true"></i> {{ titulo }}</h3>
+    <span class="status-badge {{ badge_class }}">{{ badge }}</span>
+  </div>
+  <p class="small text-subtle mb-0">{{ texto }}</p>
+  {% if qrcode %}
+    <img src="{{ qrcode }}" alt="QR Code: {{ titulo }}" class="invite-qr" width="160" height="160">
+    <a href="{{ qrcode }}" download="{{ download_name }}.png" class="btn btn-secondary-custom btn-sm">
+      <i class="bi bi-download" aria-hidden="true"></i> Salvar QR Code (PNG)
+    </a>
+  {% endif %}
+  <div>
+    <label for="{{ input_id }}" class="form-label small">Link direto</label>
+    <div class="input-group">
+      <input type="text" id="{{ input_id }}" class="form-control font-mono small" value="{{ link }}" readonly>
+      <button type="button" class="btn btn-primary btn-copiar-modal" data-target="{{ input_id }}">
+        <i class="bi bi-clipboard" aria-hidden="true"></i> Copiar
+      </button>
+    </div>
+  </div>
+</article>

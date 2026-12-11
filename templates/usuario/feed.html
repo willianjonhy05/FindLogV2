@@ -1,229 +1,155 @@
 {% extends "usuario/base.html" %}
 {% load static %}
+{% comment %}
+  Feed de achados e perdidos da instituição ativa.
+  - Lote inicial renderizado no servidor; próximos via ?format=json (usuario_feed.js).
+  - Busca com debounce, ordenação e filtro por categoria (lateral no desktop,
+    chips no mobile).
+  IDs usados por usuario_feed.js: feedGrid, feedSearch, feedSearchClear,
+  feedSort, feedCount, categoryList, categoryClear, mobileCategoryChips,
+  feedEmpty, feedEmptyTitle, feedEmptyText, emptyClear, feedInfiniteSentinel,
+  feedCategoriasData.
+{% endcomment %}
 
 {% block title %}Feed | {{ instituicao_nome|default:instituicao.nome }}{% endblock %}
-
-{% block css %}{% endblock %}
+{% block page_id %}feed{% endblock %}
 
 {% block conteudo %}
-          <section class="usr-mobile-hero" aria-label="Resumo da conta">
-            <div class="usr-avatar usr-avatar-md">
-              {% if request.session.foto_url %}
-                <img src="{{ request.session.foto_url }}" alt="{{ request.session.primeiro_nome|default:'Seu perfil' }}">
-              {% elif request.user.foto %}
-                <img src="{{ request.user.foto.url }}" alt="{{ request.session.primeiro_nome|default:'Seu perfil' }}">
-              {% else %}
-                {{ request.session.primeiro_nome|default:"Usuário"|slice:":1" }}
-              {% endif %}
-            </div>
-            <div class="usr-mobile-hero-text">
-              <span>Achados e perdidos</span>
-              <strong>Olá, {{ request.session.primeiro_nome|default:"Usuário" }}</strong>
-              <small><i class="bi bi-building"></i> {{ instituicao_nome|default:instituicao.nome }}</small>
-            </div>
-            <div class="usr-mobile-hero-icon" aria-hidden="true">
-              <i class="bi bi-search"></i>
-            </div>
-          </section>
+<header class="fl-page-header">
+  <div>
+    <p class="fl-breadcrumb mb-1"><i class="bi bi-building me-1" aria-hidden="true"></i>{{ instituicao_nome|default:instituicao.nome }}</p>
+    <h1 class="fl-page-title">Olá, {{ request.session.primeiro_nome|default:"bem-vindo" }}</h1>
+    <p class="fl-page-subtitle">Procure seu objeto entre os itens registrados pela instituição.</p>
+  </div>
+  <span class="feed-count" id="feedCount" aria-live="polite">
+    <i class="bi bi-collection" aria-hidden="true"></i>
+    {{ total_itens }} {% if total_itens == 1 %}item{% else %}itens{% endif %}
+  </span>
+</header>
 
-          <!-- Busca e filtros -->
-          <section class="usr-composer" aria-label="Buscar e filtrar itens">
-            <div class="usr-composer-row">
-              <div class="usr-avatar usr-avatar-md">
-                {% if request.session.foto_url %}
-                  <img src="{{ request.session.foto_url }}" alt="{{ request.session.primeiro_nome|default:'Seu perfil' }}">
-                {% elif request.user.foto %}
-                  <img src="{{ request.user.foto.url }}" alt="{{ request.session.primeiro_nome|default:'Seu perfil' }}">
-                {% else %}
-                  {{ request.session.primeiro_nome|default:"Usuário"|slice:":1" }}
-                {% endif %}
+<div class="feed-layout">
+
+  {# ---------- Filtros (lateral no desktop) ---------- #}
+  <aside class="feed-aside" aria-label="Filtrar por categoria">
+    <section class="fl-card">
+      <div class="fl-card-header">
+        <h2 class="fl-card-title fs-6">Categorias</h2>
+        <button type="button" class="btn btn-ghost btn-sm" id="categoryClear" disabled>Limpar</button>
+      </div>
+      <div class="feed-cat-list" id="categoryList"></div>
+    </section>
+
+    <section class="info-callout info-callout-neutral mt-3">
+      <i class="bi bi-lightbulb info-callout-icon" aria-hidden="true"></i>
+      <div>
+        <strong class="d-block mb-1">Achou o seu?</strong>
+        Clique em <em>"É meu"</em> e descreva um detalhe que só o dono conhece. A equipe confirma e avisa você.
+      </div>
+    </section>
+  </aside>
+
+  {# ---------- Busca + lista ---------- #}
+  <div class="feed-main">
+    <section class="fl-card fl-card-body feed-toolbar" aria-label="Buscar e ordenar itens">
+      <div class="fl-input-icon feed-search">
+        <i class="bi bi-search" aria-hidden="true"></i>
+        <label for="feedSearch" class="visually-hidden">Buscar itens</label>
+        <input type="search" id="feedSearch" class="form-control" value="{{ termo_busca }}"
+               placeholder="Buscar item, código ou local…" autocomplete="off" enterkeyhint="search">
+        <button type="button" class="feed-search-clear {% if not termo_busca %}d-none{% endif %}"
+                id="feedSearchClear" aria-label="Limpar busca">
+          <i class="bi bi-x-lg" aria-hidden="true"></i>
+        </button>
+      </div>
+
+      <label for="feedSort" class="visually-hidden">Ordenar itens</label>
+      <select id="feedSort" class="form-select feed-sort">
+        <option value="recent">Mais recentes</option>
+        <option value="old">Mais antigos</option>
+      </select>
+
+      <div class="chips feed-chips-mobile" id="mobileCategoryChips" role="group" aria-label="Filtrar por categoria"></div>
+    </section>
+
+    {{ categorias_disponiveis|json_script:"feedCategoriasData" }}
+
+    <section class="item-grid feed-grid" id="feedGrid"
+             data-feed-url="{% url 'usuario_feed' %}"
+             data-claim-url="{% url 'usuario_abrir_reivindicacao' '00000000-0000-0000-0000-000000000000' %}"
+             data-has-next="{{ has_next|yesno:'true,false' }}"
+             data-next-page="{{ next_page }}"
+             data-total-itens="{{ total_itens }}"
+             aria-label="Itens registrados na instituição">
+      {% for item in itens %}
+        <article class="item-card{% if request.session.instituicao_cnpj and item.instituicao.cnpj != request.session.instituicao_cnpj %} d-none{% endif %}"
+                 id="item-{{ item.codigo }}"
+                 data-codigo="{{ item.codigo }}"
+                 data-nome="{{ item.titulo_publico }}"
+                 data-categoria="{{ item.categoria.nome|default:'Sem categoria' }}">
+          <div class="item-card-media">
+            {% if item.contem_dados_sensiveis %}
+              <div class="item-card-lgpd">
+                <i class="bi bi-shield-lock-fill" aria-hidden="true"></i>
+                <strong>Documento / Cartão Protegido (LGPD)</strong>
+                <span>Foto ocultada para proteção de dados</span>
               </div>
+            {% elif item.thumbnail or item.foto %}
+              <img src="{% if item.thumbnail %}{{ item.thumbnail.url }}{% else %}{{ item.foto.url }}{% endif %}"
+                   alt="Foto de {{ item.titulo_publico }}" loading="lazy" decoding="async">
+            {% else %}
+              <div class="item-card-nophoto"><i class="bi bi-image" aria-hidden="true"></i><span>Sem foto do item</span></div>
+            {% endif %}
 
-              <div class="usr-search-box">
-                <i class="bi bi-search" aria-hidden="true"></i>
-                <label for="feedSearch" class="visually-hidden">Buscar itens</label>
-                <input type="search"
-                       id="feedSearch"
-                       value="{{ termo_busca }}"
-                       placeholder="Buscar item, código ou local..."
-                       autocomplete="off">
-                <button type="button"
-                        class="usr-search-clear {% if not termo_busca %}usr-hidden{% endif %}"
-                        id="feedSearchClear"
-                        aria-label="Limpar busca">
-                  <i class="bi bi-x-lg"></i>
-                </button>
-              </div>
-            </div>
-
-            <div class="usr-composer-tools">
-              <div class="usr-chips" id="statusChips" role="group" aria-label="Filtrar por status"></div>
-
-              <label for="feedSort" class="visually-hidden">Ordenar publicações</label>
-              <select id="feedSort" class="usr-sort-select">
-                <option value="recent">Mais recentes</option>
-                <option value="old">Mais antigos</option>
-              </select>
-            </div>
-
-            <div class="usr-mobile-cats">
-              <span class="usr-mobile-cats-label">Categorias</span>
-              <div class="usr-chips" id="mobileCategoryChips" role="group" aria-label="Filtrar por categoria"></div>
-            </div>
-          </section>
-
-          <!-- Cabeçalho do feed -->
-          <div class="usr-feed-head">
-            <div>
-              <h1 class="usr-feed-title">
-                <i class="bi bi-compass-fill"></i>
-                Achados e perdidos
-              </h1>
-              <p class="usr-feed-subtitle">
-                Itens registrados em <strong>{{ instituicao_nome|default:instituicao.nome }}</strong>
-              </p>
-            </div>
-            <span class="usr-count-pill" id="feedCount" aria-live="polite">
-              <i class="bi bi-collection"></i>
-              {{ total_itens }} {% if total_itens == 1 %}item{% else %}itens{% endif %}
-            </span>
+            {% if item.status == 1 %}<span class="status-badge status-perdido">Perdido</span>
+            {% elif item.status == 2 %}<span class="status-badge status-encontrado">Encontrado</span>
+            {% elif item.status == 3 %}<span class="status-badge status-devolvido">Devolvido</span>
+            {% else %}<span class="status-badge status-outro">{{ item.get_status_display|default:"Outro" }}</span>{% endif %}
           </div>
 
-          <!-- Categorias agregadas no servidor para os filtros laterais/mobile -->
-          {{ categorias_disponiveis|json_script:"feedCategoriasData" }}
-
-          <!-- Publicações (lote inicial SSR + carregamento incremental via scroll infinito) -->
-          <section class="usr-feed"
-                   id="feedGrid"
-                   data-feed-url="{% url 'usuario_feed' %}"
-                   data-has-next="{{ has_next|yesno:'true,false' }}"
-                   data-next-page="{{ next_page }}"
-                   data-total-itens="{{ total_itens }}"
-                   aria-label="Publicações de itens da instituição">
-            {% for item in itens %}
-              <article class="usr-post{% if request.session.instituicao_cnpj and item.instituicao.cnpj != request.session.instituicao_cnpj %} usr-hidden{% endif %}"
-                       id="item-{{ item.codigo }}"
-                       data-instituicao="{{ item.instituicao.cnpj }}"
-                       data-status="{{ item.status }}"
-                       data-categoria="{{ item.categoria.nome|default:'Sem categoria' }}"
-                       data-codigo="{{ item.codigo }}"
-                       data-nome="{{ item.nome|default:'Item sem identificação' }}"
-                       data-local="{{ item.local.nome|default:'Local não informado' }}"
-                       data-timestamp="{{ item.data_registro|date:'U' }}">
-
-                <!-- Autor da publicação -->
-                <header class="usr-post-head">
-                  <div class="usr-post-avatar" aria-hidden="true">
-                    {{ item.instituicao.nome|default:"I"|slice:":1" }}
-                  </div>
-                  <div class="usr-post-author">
-                    <span class="usr-post-inst">{{ item.instituicao.nome|default:"Instituição" }}</span>
-                    <span class="usr-post-sub">
-                      <i class="bi bi-clock" aria-hidden="true"></i>
-                      <span>{{ item.data_registro|timesince }} atrás</span>
-                      <span class="usr-post-sub-place">
-                        <span aria-hidden="true">&middot;</span>
-                        <i class="bi bi-geo-alt" aria-hidden="true"></i>
-                        <span>{{ item.local.nome|default:"Local não informado" }}</span>
-                      </span>
-                    </span>
-                  </div>
-
-                  {% if item.status == 1 %}
-                    <span class="usr-post-status usr-st-lost">
-                      <i class="bi bi-exclamation-circle-fill"></i> Perdido
-                    </span>
-                  {% elif item.status == 2 %}
-                    <span class="usr-post-status usr-st-found">
-                      <i class="bi bi-box-arrow-in-down"></i> Encontrado
-                    </span>
-                  {% elif item.status == 3 %}
-                    <span class="usr-post-status usr-st-returned">
-                      <i class="bi bi-check-circle-fill"></i> Devolvido
-                    </span>
-                  {% else %}
-                    <span class="usr-post-status usr-st-other">
-                      <i class="bi bi-question-circle"></i> Outro
-                    </span>
-                  {% endif %}
-                </header>
-
-                <!-- Texto da publicação -->
-                <div class="usr-post-content">
-                  <div class="usr-post-kicker">
-                    <span class="usr-post-cat">
-                      <i class="bi bi-tag-fill"></i>
-                      <span>{{ item.categoria.nome|default:"Sem categoria" }}</span>
-                    </span>
-                    <span class="usr-post-code">#{{ item.codigo|default:item.uuid|stringformat:".8s" }}</span>
-                  </div>
-
-                  <h2 class="usr-post-title">{{ item.titulo_publico }}</h2>
-                </div>
-
-                <!-- Foto do item (protegida quando contem_dados_sensiveis=True) -->
-                <div class="usr-post-media">
-                  <div class="usr-post-media-placeholder" aria-hidden="true">
-                    {% if item.contem_dados_sensiveis %}
-                      <i class="bi bi-shield-lock-fill"></i>
-                      <span>Documento / Cartão Protegido (LGPD)</span>
-                    {% else %}
-                      <i class="bi bi-image"></i>
-                      <span>Sem foto do item</span>
-                    {% endif %}
-                  </div>
-                  {% if not item.contem_dados_sensiveis %}
-                    {% if item.thumbnail or item.foto %}
-                      <img src="{% if item.thumbnail %}{{ item.thumbnail.url }}{% else %}{{ item.foto.url }}{% endif %}"
-                           alt="Foto de {{ item.titulo_publico }}"
-                           loading="lazy"
-                           decoding="async"
-                           onerror="this.classList.add('usr-hidden');">
-                    {% endif %}
-                  {% endif %}
-                </div>
-
-                <!-- Ações do post -->
-                <footer class="usr-post-actions">
-                  <a href="{% url 'usuario_abrir_reivindicacao' item.uuid %}"
-                     class="usr-action usr-action-primary text-decoration-none">
-                    <i class="bi bi-person-raised-hand"></i>
-                    <span>É meu, quero reivindicar</span>
-                  </a>
-
-                  <button type="button" class="usr-action usr-action-icon" data-share
-                          data-codigo="{{ item.codigo }}"
-                          aria-label="Compartilhar {{ item.nome|default:'este item' }}">
-                    <i class="bi bi-share"></i>
-                  </button>
-                </footer>
-              </article>
-            {% empty %}
-              {% if not termo_busca %}
-                <div class="usr-empty" id="feedInitialEmpty">
-                  <i class="bi bi-inbox" aria-hidden="true"></i>
-                  <h2>Nenhum item publicado ainda</h2>
-                  <p>Quando a instituição registrar itens de achados e perdidos, eles aparecerão neste feed.</p>
-                </div>
-              {% endif %}
-            {% endfor %}
-
-            <!-- Estado vazio para filtros/busca sem resultado -->
-            <div class="usr-empty {% if itens or not termo_busca %}usr-hidden{% endif %}" id="feedEmpty" role="status">
-              <i class="bi bi-search" aria-hidden="true"></i>
-              <h2 id="feedEmptyTitle">Nenhum item encontrado</h2>
-              <p id="feedEmptyText">Nenhum item corresponde aos filtros selecionados. Tente outros termos.</p>
-              <button type="button" id="emptyClear">Limpar filtros</button>
+          <div class="item-card-body">
+            <div class="item-card-top">
+              <span class="item-card-cat"><i class="bi bi-tag" aria-hidden="true"></i> {{ item.categoria.nome|default:"Sem categoria" }}</span>
+              <span class="item-card-code">#{{ item.codigo|default:item.uuid|stringformat:".8s" }}</span>
             </div>
-          </section>
-
-          <!-- Indicador e sentinela do Scroll Infinito -->
-          <div id="feedInfiniteSentinel"
-               class="text-center py-4 {% if not has_next %}usr-hidden{% endif %}"
-               aria-live="polite">
-            <div class="spinner-border spinner-border-sm text-primary me-2" role="status"></div>
-            <span class="small text-muted">Carregando mais itens...</span>
+            <h2 class="item-card-title">{{ item.titulo_publico }}</h2>
+            <ul class="item-card-meta">
+              <li><i class="bi bi-geo-alt" aria-hidden="true"></i> {{ item.local.nome|default:"Local não informado" }}</li>
+              <li><i class="bi bi-clock" aria-hidden="true"></i> {{ item.data_registro|timesince }} atrás</li>
+            </ul>
+            <div class="item-card-actions">
+              <a href="{% url 'usuario_abrir_reivindicacao' item.uuid %}" class="btn btn-primary flex-grow-1">
+                <i class="bi bi-person-raised-hand" aria-hidden="true"></i> É meu
+              </a>
+              <button type="button" class="btn btn-secondary-custom btn-icon" data-share data-codigo="{{ item.codigo }}"
+                      aria-label="Compartilhar {{ item.titulo_publico }}">
+                <i class="bi bi-share" aria-hidden="true"></i>
+              </button>
+            </div>
           </div>
+        </article>
+      {% empty %}
+        {% if not termo_busca %}
+          <div class="fl-empty item-grid-full" id="feedInitialEmpty">
+            <span class="fl-empty-icon" aria-hidden="true"><i class="bi bi-inbox"></i></span>
+            <h2 class="fl-empty-title">Nenhum item publicado ainda</h2>
+            <p class="fl-empty-text">Quando a instituição registrar itens de achados e perdidos, eles aparecerão aqui.</p>
+          </div>
+        {% endif %}
+      {% endfor %}
+
+      <div class="fl-empty item-grid-full {% if itens or not termo_busca %}d-none{% endif %}" id="feedEmpty" role="status">
+        <span class="fl-empty-icon" aria-hidden="true"><i class="bi bi-search"></i></span>
+        <h2 class="fl-empty-title" id="feedEmptyTitle">Nenhum item encontrado</h2>
+        <p class="fl-empty-text" id="feedEmptyText">Nenhum item corresponde aos filtros selecionados. Tente outros termos.</p>
+        <button type="button" class="btn btn-secondary-custom mt-2" id="emptyClear">Limpar filtros</button>
+      </div>
+    </section>
+
+    <div id="feedInfiniteSentinel" class="fl-load-more {% if not has_next %}d-none{% endif %}" role="status">
+      <span class="spinner-border spinner-border-sm" aria-hidden="true"></span> Carregando mais itens…
+    </div>
+  </div>
+</div>
 {% endblock %}
 
 {% block js %}

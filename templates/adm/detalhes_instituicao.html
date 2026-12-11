@@ -1,214 +1,106 @@
 {% extends "adm/base.html" %}
-{% load static %}
-{% block title %}Detalhes da Instituição{% endblock %}
+{% block title %}{{ instituicao.nome }}{% endblock %}
+{% block page_id %}adm-instituicao{% endblock %}
 
 {% block content %}
-<div class="container-fluid px-0">
+<header class="fl-page-header">
+  <div>
+    <ol class="fl-breadcrumb"><li><a href="{% url 'lista_instituicoes' %}">Instituições</a></li><li aria-current="page">Detalhes</li></ol>
+    <h1 class="fl-page-title">{{ instituicao.nome }}</h1>
+    <div class="d-flex flex-wrap align-items-center gap-2 mt-1">
+      {% include "partials/_status_ativo.html" with ativo=instituicao.ativo %}
+      <span class="font-mono small text-subtle cnpj-format">{{ instituicao.cnpj_formatado|default:instituicao.cnpj }}</span>
+    </div>
+  </div>
+  <div class="fl-page-actions">
+    <a href="{% url 'editar_instituicao' instituicao.pk %}" class="btn btn-secondary-custom"><i class="bi bi-pencil" aria-hidden="true"></i> Editar</a>
+    <a href="{% url 'excluir_instituicao' instituicao.pk %}" class="btn btn-danger btn-delete" data-nome="{{ instituicao.nome }}"><i class="bi bi-trash3" aria-hidden="true"></i> Excluir</a>
+  </div>
+</header>
 
-    <!-- CABEÇALHO -->
-    <div class="welcome-card mb-4 d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
+<div class="row g-4">
+  <section class="col-12 col-lg-8" aria-labelledby="instDadosTitulo">
+    <div class="fl-card h-100">
+      <header class="fl-card-header"><h2 class="fl-card-title" id="instDadosTitulo">Informações principais</h2></header>
+      <div class="fl-card-body">
+        <dl class="detail-list">
+          <div><dt>Nome</dt><dd>{{ instituicao.nome }}</dd></div>
+          <div><dt>CNPJ</dt><dd class="font-mono cnpj-format">{{ instituicao.cnpj_formatado|default:instituicao.cnpj }}</dd></div>
+          <div><dt>Endereço</dt><dd>{{ instituicao.endereco|default:"Não informado" }}</dd></div>
+          <div><dt>Telefone</dt><dd>{{ instituicao.telefone_formatado|default:instituicao.telefone|default:"Não informado" }}</dd></div>
+          <div><dt>E-mail</dt><dd class="text-break">{{ instituicao.email|default:"Não informado" }}</dd></div>
+        </dl>
+      </div>
+    </div>
+  </section>
+
+  <section class="col-12 col-lg-4" aria-labelledby="instSituacaoTitulo">
+    <div class="fl-card h-100">
+      <header class="fl-card-header"><h2 class="fl-card-title" id="instSituacaoTitulo">Situação cadastral</h2></header>
+      <div class="fl-card-body">
+        {% if instituicao.ativo %}
+          <p class="d-flex gap-2 mb-0"><i class="bi bi-check-circle-fill text-success" aria-hidden="true"></i><span><strong>Ativa.</strong> Pode cadastrar salas, servidores e movimentar achados e perdidos.</span></p>
+        {% else %}
+          <p class="d-flex gap-2 mb-0"><i class="bi bi-slash-circle-fill text-danger" aria-hidden="true"></i><span><strong>Inativa.</strong> Acessos e recursos desta instituição estão bloqueados.</span></p>
+        {% endif %}
+      </div>
+    </div>
+  </section>
+
+  <section class="col-12" aria-labelledby="instConvitesTitulo">
+    <div class="fl-card">
+      <header class="fl-card-header flex-wrap">
         <div>
-            <h1 class="welcome-title"><i class="bi bi-building me-2"></i>{{ instituicao.nome }}</h1>
-            <p class="welcome-subtitle">Visão geral dos dados cadastrais e vínculos desta instituição.</p>
+          <h2 class="fl-card-title" id="instConvitesTitulo">Links de convite para autocadastro</h2>
+          <p class="small text-subtle mb-0">Usuários e servidores se vinculam a esta unidade sem precisar do CNPJ.</p>
         </div>
-        <div class="d-flex flex-wrap gap-2">
-            <a href="{% url 'lista_instituicoes' %}" class="btn btn-secondary-custom">
-                <i class="bi bi-arrow-left me-1"></i> Voltar
-            </a>
-            <a href="{% url 'editar_instituicao' instituicao.pk %}" class="btn btn-primary-custom">
-                <i class="bi bi-pencil-fill me-1"></i> Editar
-            </a>
-            <a href="{% url 'excluir_instituicao' instituicao.pk %}" class="btn btn-danger-custom btn-delete" data-nome="{{ instituicao.nome }}">
-                <i class="bi bi-trash-fill me-1"></i> Excluir
-            </a>
+        <span class="status-badge status-analise has-icon"><i class="bi bi-shield-lock" aria-hidden="true"></i> Token assinado</span>
+      </header>
+      <div class="fl-card-body">
+        {% if not instituicao.ativo %}
+          <div class="alert alert-warning d-flex gap-2" role="status">
+            <i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i>
+            <span>A instituição está <strong>inativa</strong>: os links abaixo ficam bloqueados até a reativação.</span>
+          </div>
+        {% endif %}
+        <div class="row g-3">
+          <div class="col-12 col-lg-6">
+            <div class="invite-card h-100">
+              <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-1">
+                <label for="linkConviteUsuario" class="form-label mb-0"><i class="bi bi-people" aria-hidden="true"></i> Usuários (alunos e público)</label>
+                <span class="status-badge status-aprovada">Acesso imediato</span>
+              </div>
+              <p class="small text-subtle">Para murais, QR Codes ou grupos de alunos.</p>
+              <div class="input-group">
+                <input type="text" id="linkConviteUsuario" class="form-control form-control-sm font-mono"
+                       data-path="{% url 'novo_usuario_instituicao' instituicao.token_convite %}"
+                       value="{% url 'novo_usuario_instituicao' instituicao.token_convite %}" readonly>
+                <button type="button" class="btn btn-primary btn-sm btn-copiar-link" data-target="linkConviteUsuario"><i class="bi bi-clipboard" aria-hidden="true"></i> Copiar</button>
+                <a href="{% url 'novo_usuario_instituicao' instituicao.token_convite %}" target="_blank" rel="noopener" class="btn btn-secondary-custom btn-sm" title="Abrir em nova aba" aria-label="Abrir convite de usuários em nova aba"><i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></a>
+              </div>
+            </div>
+          </div>
+          <div class="col-12 col-lg-6">
+            <div class="invite-card h-100">
+              <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-1">
+                <label for="linkConviteServidor" class="form-label mb-0"><i class="bi bi-person-badge" aria-hidden="true"></i> Servidores (equipe)</label>
+                <span class="status-badge status-pendente">Requer aprovação</span>
+              </div>
+              <p class="small text-subtle">Compartilhe só com a equipe. Novos servidores ficam inativos até a aprovação.</p>
+              <div class="input-group">
+                <input type="text" id="linkConviteServidor" class="form-control form-control-sm font-mono"
+                       data-path="{% url 'novo_servidor_instituicao' instituicao.token_convite %}"
+                       value="{% url 'novo_servidor_instituicao' instituicao.token_convite %}" readonly>
+                <button type="button" class="btn btn-primary btn-sm btn-copiar-link" data-target="linkConviteServidor"><i class="bi bi-clipboard" aria-hidden="true"></i> Copiar</button>
+                <a href="{% url 'novo_servidor_instituicao' instituicao.token_convite %}" target="_blank" rel="noopener" class="btn btn-secondary-custom btn-sm" title="Abrir em nova aba" aria-label="Abrir convite de servidores em nova aba"><i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></a>
+              </div>
+            </div>
+          </div>
         </div>
+      </div>
     </div>
-
-    <!-- PAINEL DE DADOS -->
-    <div class="row g-4">
-        <div class="col-12 col-lg-8">
-            <div class="card table-card p-4 h-100">
-                <h5 class="card-section-title pb-2 mb-3 border-bottom">Informações Principais</h5>
-                <dl class="row mb-0">
-                    <dt class="col-sm-4 text-muted form-label-custom">Nome Fantasia / Razão</dt>
-                    <dd class="col-sm-8 fw-semibold text-dark">{{ instituicao.nome }}</dd>
-
-                    <dt class="col-sm-4 text-muted form-label-custom">CNPJ</dt>
-                    <dd class="col-sm-8 fw-semibold text-secondary cnpj-format">{{ instituicao.cnpj_formatado|default:instituicao.cnpj }}</dd>
-
-                    <dt class="col-sm-4 text-muted form-label-custom">Endereço</dt>
-                    <dd class="col-sm-8 text-dark">{{ instituicao.endereco|default:"Não informado" }}</dd>
-
-                    <dt class="col-sm-4 text-muted form-label-custom">Telefone</dt>
-                    <dd class="col-sm-8 text-dark">{{ instituicao.telefone_formatado|default:instituicao.telefone|default:"Não informado" }}</dd>
-
-                    <dt class="col-sm-4 text-muted form-label-custom">E-mail</dt>
-                    <dd class="col-sm-8 text-dark">{{ instituicao.email|default:"Não informado" }}</dd>
-                </dl>
-            </div>
-        </div>
-
-        <div class="col-12 col-lg-4">
-            <div class="card table-card p-4 h-100 d-flex flex-column justify-content-between">
-                <div>
-                    <h5 class="card-section-title pb-2 mb-3 border-bottom">Situação Cadastral</h5>
-                    <div class="text-center py-3">
-                        {% if instituicao.ativo %}
-                        <div class="status-indicator-badge status-indicator-active mb-2">
-                            <i class="bi bi-check-circle-fill fs-2"></i>
-                            <span class="d-block fw-bold mt-1">Instituição Ativa</span>
-                        </div>
-                        <p class="text-muted small">Esta instituição pode cadastrar salas, administradores e movimentar achados e perdidos.</p>
-                        {% else %}
-                        <div class="status-indicator-badge status-indicator-inactive mb-2">
-                            <i class="bi bi-slash-circle-fill fs-2"></i>
-                            <span class="d-block fw-bold mt-1">Instituição Inativa</span>
-                        </div>
-                        <p class="text-muted small">Os acessos e recursos desta instituição encontram-se temporariamente bloqueados.</p>
-                        {% endif %}
-                    </div>
-                </div>
-                <div class="p-3 rounded bg-light border text-center">
-                    <small class="text-secondary d-block">Identificador Fiscal Único</small>
-                    <span class="fw-bold fs-6 text-dark cnpj-format">{{ instituicao.cnpj_formatado|default:instituicao.cnpj }}</span>
-                </div>
-            </div>
-        </div>
-
-        <!-- ================================================================
-             LINKS DE CONVITE PARA AUTOCADASTRO (TOKEN ASSINADO)
-             ================================================================ -->
-        <div class="col-12">
-            <div class="card table-card p-4">
-                <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center border-bottom pb-2 mb-3 gap-2">
-                    <div>
-                        <h5 class="card-section-title mb-0">
-                            <i class="bi bi-link-45deg me-1 text-primary"></i>Links de Convite para Autocadastro
-                        </h5>
-                        <small class="text-muted">Compartilhe os links abaixo para que usuários e servidores se vinculem diretamente a esta unidade sem expor o CNPJ.</small>
-                    </div>
-                    <span class="badge bg-primary-subtle text-primary border border-primary-subtle px-3 py-2">
-                        <i class="bi bi-shield-lock-fill me-1"></i>Token Assinado Ativo
-                    </span>
-                </div>
-
-                {% if not instituicao.ativo %}
-                    <div class="alert alert-warning border-0 small mb-3">
-                        <i class="bi bi-exclamation-triangle-fill me-1"></i>
-                        <strong>Atenção:</strong> Como esta instituição está <strong>inativa</strong>, os links de convite abaixo permanecerão bloqueados até que a unidade seja reativada.
-                    </div>
-                {% endif %}
-
-                <div class="row g-4">
-                    <!-- Link para Usuários Comuns -->
-                    <div class="col-12 col-lg-6">
-                        <div class="p-3 rounded-3 bg-light border h-100 d-flex flex-column justify-content-between">
-                            <div>
-                                <div class="d-flex align-items-center justify-content-between mb-2">
-                                    <label for="linkConviteUsuario" class="form-label form-label-custom mb-0 text-dark">
-                                        <i class="bi bi-people-fill me-1 text-primary"></i> Convite para Usuários (Alunos / Público)
-                                    </label>
-                                    <span class="badge bg-success-subtle text-success small">Acesso Imediato</span>
-                                </div>
-                                <p class="text-muted small mb-3">
-                                    Ideal para divulgar em murais, QR Codes ou grupos de alunos para consulta e reivindicação de itens.
-                                </p>
-                            </div>
-                            <div class="input-group">
-                                <input type="text"
-                                       id="linkConviteUsuario"
-                                       class="form-control form-control-sm bg-white font-monospace text-secondary"
-                                       data-path="{% url 'novo_usuario_instituicao' instituicao.token_convite %}"
-                                       value="{% url 'novo_usuario_instituicao' instituicao.token_convite %}"
-                                       readonly>
-                                <button type="button"
-                                        class="btn btn-primary-custom btn-sm btn-copiar-link"
-                                        data-target="linkConviteUsuario">
-                                    <i class="bi bi-clipboard me-1"></i> Copiar
-                                </button>
-                                <a href="{% url 'novo_usuario_instituicao' instituicao.token_convite %}"
-                                   target="_blank"
-                                   class="btn btn-secondary-custom btn-sm"
-                                   title="Abrir formulário em nova aba">
-                                    <i class="bi bi-box-arrow-up-right"></i>
-                                </a>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Link para Servidores -->
-                    <div class="col-12 col-lg-6">
-                        <div class="p-3 rounded-3 bg-light border h-100 d-flex flex-column justify-content-between">
-                            <div>
-                                <div class="d-flex align-items-center justify-content-between mb-2">
-                                    <label for="linkConviteServidor" class="form-label form-label-custom mb-0 text-dark">
-                                        <i class="bi bi-person-badge-fill me-1 text-warning-emphasis"></i> Convite para Servidores (Equipe)
-                                    </label>
-                                    <span class="badge bg-warning-subtle text-warning-emphasis small">Requer Aprovação</span>
-                                </div>
-                                <p class="text-muted small mb-3">
-                                    Compartilhe apenas com a equipe da unidade. Novos servidores nascem inativos até aprovação da gestão.
-                                </p>
-                            </div>
-                            <div class="input-group">
-                                <input type="text"
-                                       id="linkConviteServidor"
-                                       class="form-control form-control-sm bg-white font-monospace text-secondary"
-                                       data-path="{% url 'novo_servidor_instituicao' instituicao.token_convite %}"
-                                       value="{% url 'novo_servidor_instituicao' instituicao.token_convite %}"
-                                       readonly>
-                                <button type="button"
-                                        class="btn btn-primary-custom btn-sm btn-copiar-link"
-                                        data-target="linkConviteServidor">
-                                    <i class="bi bi-clipboard me-1"></i> Copiar
-                                </button>
-                                <a href="{% url 'novo_servidor_instituicao' instituicao.token_convite %}"
-                                   target="_blank"
-                                   class="btn btn-secondary-custom btn-sm"
-                                   title="Abrir formulário em nova aba">
-                                    <i class="bi bi-box-arrow-up-right"></i>
-                                </a>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-
+  </section>
 </div>
 
-<!-- MODAL DE EXCLUSÃO -->
-<div class="modal fade" id="modalConfirmarExclusao" tabindex="-1" aria-labelledby="modalConfirmarExclusaoLabel" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content custom-modal-content">
-            <div class="modal-header border-bottom-0 pb-0">
-                <h5 class="modal-title d-flex align-items-center gap-2 text-danger fw-bold" id="modalConfirmarExclusaoLabel">
-                    <i class="bi bi-exclamation-triangle-fill fs-5"></i> Confirmar Exclusão
-                </h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
-            </div>
-            <div class="modal-body py-4">
-                <p class="text-secondary mb-2">Tem certeza de que deseja excluir o cadastro desta instituição?</p>
-                <div class="modal-highlight-box p-3 rounded">
-                    <strong class="d-block text-dark" id="modalItemNome">{{ instituicao.nome }}</strong>
-                </div>
-                <small class="text-danger mt-2 d-inline-block">
-                    <i class="bi bi-info-circle me-1"></i> Todos os dados vinculados serão excluídos permanentemente.
-                </small>
-            </div>
-            <div class="modal-footer border-top-0 pt-0">
-                <button type="button" class="btn btn-secondary-custom" data-bs-dismiss="modal">Cancelar</button>
-                <a href="{% url 'excluir_instituicao' instituicao.pk %}" id="modalBtnConfirmar" class="btn btn-danger-custom">
-                    <i class="bi bi-trash-fill me-1"></i> Sim, excluir
-                </a>
-            </div>
-        </div>
-    </div>
-</div>
-{% endblock %}
-
-{% block scripts %}
-<script src="{% static 'js/confirmar_exclusao.js' %}"></script>
-<script src="{% static 'js/copiar_links_convite.js' %}"></script>
+{% include "partials/_modal_confirmar_exclusao.html" %}
 {% endblock %}

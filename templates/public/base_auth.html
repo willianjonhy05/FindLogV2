@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% comment %}
+  Base das telas de autenticação e cadastro (login, recuperação de senha,
+  autocadastro, seleção de instituição).
+  Desktop: painel institucional à esquerda + formulário à direita.
+  Mobile: apenas o cartão do formulário, com a marca no topo.
+
+  Blocos
+    title            título da aba (sem o sufixo " | FindLog")
+    auth_width       "auth-wide" para formulários longos (autocadastro)
+    auth_top_action  link no canto superior (ex.: "Já tenho conta")
+    auth_content     conteúdo do cartão
+{% endcomment %}
+
+{% block head_title %}{% block title %}Acesso{% endblock %} | FindLog{% endblock %}
+{% block body_class %}fl-auth{% endblock %}
+{% block app_footer %}{% endblock %}
+
+{% block main %}
+<div class="auth-shell">
+
+  {# ---------- Painel institucional (somente desktop) ---------- #}
+  <aside class="auth-aside" aria-label="Sobre o FindLog">
+    {% url 'home' as brand_url %}
+    {% include "partials/_brand.html" %}
+
+    <div class="auth-aside-body">
+      <h2 class="auth-aside-title">Achados e perdidos, do registro à devolução.</h2>
+      <p class="auth-aside-text">Uma plataforma única para instituições catalogarem itens encontrados e para a comunidade reaver o que perdeu — com segurança e rastreabilidade.</p>
+
+      <ul class="auth-aside-list">
+        <li><i class="bi bi-camera" aria-hidden="true"></i> Registro rápido com foto, local e categoria</li>
+        <li><i class="bi bi-shield-check" aria-hidden="true"></i> Reivindicações com validação antifraude</li>
+        <li><i class="bi bi-clock-history" aria-hidden="true"></i> Histórico completo de custódia do item</li>
+      </ul>
+    </div>
+
+    <p class="auth-aside-foot">© {% now "Y" %} FindLog · Equipe Primeira Classe</p>
+  </aside>
+
+  {# ---------- Área do formulário ---------- #}
+  <div class="auth-panel">
+    <div class="auth-panel-top">
+      <div class="auth-mobile-brand">
+        {% url 'home' as brand_url %}
+        {% include "partials/_brand.html" %}
+      </div>
+      {% block auth_top_action %}{% endblock %}
+    </div>
+
+    <div class="auth-card {% block auth_width %}{% endblock %}">
+      {% block auth_content %}{% endblock %}
+    </div>
+
+    <p class="auth-panel-foot">
+      Desenvolvido pela
+      <a href="https://primeiraclasse.dev.br" target="_blank" rel="noopener noreferrer">Equipe Primeira Classe</a>
+    </p>
+  </div>
+
+</div>
+{% endblock %}

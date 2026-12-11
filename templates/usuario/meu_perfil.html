@@ -1,227 +1,115 @@
 {% extends "usuario/base.html" %}
-{% load static %}
+{% comment %}
+  Perfil do usuário: identidade, métricas de reivindicações, dados cadastrais
+  e instituições vinculadas. CNPJ formatado e copiado via app.js
+  (.cnpj-format e [data-copy-text]).
+{% endcomment %}
 
-{% block title %}Meu Perfil{% endblock %}
-
-{% block css %}
-  <link rel="stylesheet" href="{% static 'css/usuario_perfil.css' %}">
-{% endblock %}
+{% block title %}Meu perfil{% endblock %}
+{% block page_id %}perfil{% endblock %}
 
 {% block conteudo %}
-  {% with nome_completo=usuario.get_full_name|default:usuario.first_name|default:perfil.first_name|default:request.session.primeiro_nome|default:"Usuário" email_usuario=usuario.email|default:perfil.email|default:request.user.email|default:"Não informado" inst_ativa_nome=instituicao.nome|default:instituicao_nome|default:"Instituição não informada" %}
-  <div class="usr-prf-page">
+{% with nome_completo=usuario.get_full_name|default:usuario.first_name|default:perfil.first_name|default:request.session.primeiro_nome|default:"Usuário" email_usuario=usuario.email|default:perfil.email|default:request.user.email|default:"Não informado" inst_ativa_nome=instituicao.nome|default:instituicao_nome|default:"Instituição não informada" %}
 
-    <!-- ==================================================================
-         CABEÇALHO / CARTÃO PRINCIPAL DO PERFIL
-         ================================================================== -->
-    <section class="usr-prf-card usr-prf-header" aria-label="Resumo do perfil">
-      <div class="usr-prf-cover" aria-hidden="true">
-        <i class="bi bi-person-badge"></i>
-      </div>
+<section class="fl-card fl-card-body mb-4" aria-label="Resumo do perfil">
+  <div class="entity-head">
+    <span class="entity-icon is-round profile-avatar">
+      {% if usuario.foto %}<img src="{{ usuario.foto.url }}" alt="">
+      {% elif perfil.foto %}<img src="{{ perfil.foto.url }}" alt="">
+      {% elif request.session.foto_url %}<img src="{{ request.session.foto_url }}" alt="">
+      {% else %}{{ nome_completo|slice:":1" }}{% endif %}
+    </span>
 
-      <div class="usr-prf-header-body">
-        <div class="usr-prf-identity">
-          <div class="usr-prf-avatar">
-            {% if usuario.foto %}
-              <img src="{{ usuario.foto.url }}" alt="{{ nome_completo }}">
-            {% elif perfil.foto %}
-              <img src="{{ perfil.foto.url }}" alt="{{ nome_completo }}">
-            {% elif request.session.foto_url %}
-              <img src="{{ request.session.foto_url }}" alt="{{ nome_completo }}">
-            {% else %}
-              {{ nome_completo|slice:":1" }}
-            {% endif %}
-          </div>
-
-          <div class="usr-prf-heading">
-            
-            <h1 class="usr-prf-name">{{ nome_completo }}</h1>
-            <p class="usr-prf-email">
-              <i class="bi bi-envelope" aria-hidden="true"></i>
-              <span>{{ email_usuario }}</span>
-            </p>
-
-            <div class="usr-prf-badges">
-              <span class="usr-prf-badge usr-prf-badge-inst" title="{{ inst_ativa_nome }}">
-                <i class="bi bi-building" aria-hidden="true"></i>
-                <span>{{ inst_ativa_nome }}</span>
-              </span>
-
-              {% if usuario.sala %}
-                <span class="usr-prf-badge usr-prf-badge-room">
-                  <i class="bi bi-door-open" aria-hidden="true"></i>
-                  <span>{{ usuario.sala }}</span>
-                </span>
-              {% elif perfil.sala %}
-                <span class="usr-prf-badge usr-prf-badge-room">
-                  <i class="bi bi-door-open" aria-hidden="true"></i>
-                  <span>{{ perfil.sala }}</span>
-                </span>
-              {% endif %}
-            </div>
-          </div>
-        </div>
-
-        <div class="usr-prf-actions">
-          <a href="{% url 'usuario_editar_meu_perfil' %}" class="usr-prf-btn usr-prf-btn-primary" data-prf-soon="Edição de perfil">
-            <i class="bi bi-pencil-square" aria-hidden="true"></i>
-            <span>Editar perfil</span>
-          </a>
-          <a href="{% url 'usuario_trocar_senha' %}" class="usr-prf-btn usr-prf-btn-secondary" data-prf-soon="Alteração de senha">
-            <i class="bi bi-shield-lock" aria-hidden="true"></i>
-            <span>Trocar senha</span>
-          </a>
-        </div>
-      </div>
-    </section>
-
-    <!-- ==================================================================
-         CARDS DE MÉTRICAS DE REIVINDICAÇÕES
-         ================================================================== -->
-    <section class="usr-prf-stats" aria-label="Resumo de reivindicações na unidade ativa">
-      <article class="usr-prf-card usr-prf-stat">
-        <div class="usr-prf-stat-icon usr-prf-stat-icon-total" aria-hidden="true">
-          <i class="bi bi-folder2-open"></i>
-        </div>
-        <div class="usr-prf-stat-content">
-          <strong class="usr-prf-stat-value">{{ quantidade_reivindicacoes|default:0 }}</strong>
-          <span class="usr-prf-stat-label">Total de reivindicações</span>
-        </div>
-      </article>
-
-      <article class="usr-prf-card usr-prf-stat">
-        <div class="usr-prf-stat-icon usr-prf-stat-icon-pending" aria-hidden="true">
-          <i class="bi bi-hourglass-split"></i>
-        </div>
-        <div class="usr-prf-stat-content">
-          <strong class="usr-prf-stat-value">{{ reivindicacoes_pendentes|default:0 }}</strong>
-          <span class="usr-prf-stat-label">Em andamento</span>
-        </div>
-      </article>
-
-      <article class="usr-prf-card usr-prf-stat">
-        <div class="usr-prf-stat-icon usr-prf-stat-icon-approved" aria-hidden="true">
-          <i class="bi bi-check-circle-fill"></i>
-        </div>
-        <div class="usr-prf-stat-content">
-          <strong class="usr-prf-stat-value">{{ reivindicacoes_aprovadas|default:0 }}</strong>
-          <span class="usr-prf-stat-label">Aprovadas</span>
-        </div>
-      </article>
-    </section>
-
-    <!-- ==================================================================
-         DADOS CADASTRAIS & VÍNCULOS INSTITUCIONAIS
-         ================================================================== -->
-    <div class="usr-prf-grid">
-
-      <!-- Dados cadastrais -->
-      <section class="usr-prf-card" aria-labelledby="prfDadosTitulo">
-        <div class="usr-prf-card-head">
-          <div>
-            <h2 class="usr-prf-card-title" id="prfDadosTitulo">
-              <i class="bi bi-person-vcard" aria-hidden="true"></i>
-              Dados cadastrais
-            </h2>
-            <p class="usr-prf-card-subtitle">Informações básicas da sua conta</p>
-          </div>
-        </div>
-
-        <dl class="usr-prf-info-list">
-          <div class="usr-prf-info-item">
-            <dt class="usr-prf-info-label">Nome completo</dt>
-            <dd class="usr-prf-info-value">{{ nome_completo }}</dd>
-          </div>
-
-          <div class="usr-prf-info-item">
-            <dt class="usr-prf-info-label">E-mail</dt>
-            <dd class="usr-prf-info-value">{{ email_usuario }}</dd>
-          </div>
-
-
-          <div class="usr-prf-info-item">
-            <dt class="usr-prf-info-label">Cadastro no sistema</dt>
-            <dd class="usr-prf-info-value">
-              {% if usuario.date_joined %}
-                {{ usuario.date_joined|date:"d/m/Y" }}
-              {% elif perfil.date_joined %}
-                {{ perfil.date_joined|date:"d/m/Y" }}
-              {% else %}
-                Não informado
-              {% endif %}
-            </dd>
-          </div>
-        </dl>
-      </section>
-
-      <!-- Vínculos institucionais -->
-      <section class="usr-prf-card" aria-labelledby="prfInstTitulo">
-        <div class="usr-prf-card-head">
-          <div>
-            <h2 class="usr-prf-card-title" id="prfInstTitulo">
-              <i class="bi bi-buildings" aria-hidden="true"></i>
-              Vínculos institucionais
-            </h2>
-            <p class="usr-prf-card-subtitle">Instituições ativas vinculadas ao seu perfil</p>
-          </div>
-          <span class="usr-prf-card-count">{{ instituicoes|length }}</span>
-        </div>
-
-        <ul class="usr-prf-inst-list">
-          {% for inst in instituicoes %}
-            {% with is_active=False %}
-            <li class="usr-prf-inst-item{% if instituicao and inst.cnpj == instituicao.cnpj %} usr-prf-inst-active{% endif %}">
-              <div class="usr-prf-inst-main">
-                <span class="usr-prf-inst-icon" aria-hidden="true">
-                  <i class="bi bi-building"></i>
-                </span>
-
-                <div class="usr-prf-inst-text">
-                  <div class="usr-prf-inst-name-row">
-                    <span class="usr-prf-inst-name">{{ inst.nome|default:"Instituição" }}</span>
-                    {% if instituicao and inst.cnpj == instituicao.cnpj %}
-                      <span class="usr-prf-active-pill">
-                        <i class="bi bi-check-circle-fill" aria-hidden="true"></i>
-                        Unidade ativa
-                      </span>
-                    {% endif %}
-                  </div>
-
-                  <span class="usr-prf-inst-cnpj">
-                    CNPJ: <span data-prf-cnpj>{{ inst.cnpj|default:"Não informado" }}</span>
-                  </span>
-                </div>
-              </div>
-
-              {% if inst.cnpj %}
-                <button type="button"
-                        class="usr-prf-copy-btn"
-                        data-prf-copy="{{ inst.cnpj }}"
-                        data-prf-copy-label="CNPJ"
-                        title="Copiar CNPJ de {{ inst.nome }}"
-                        aria-label="Copiar CNPJ de {{ inst.nome }}">
-                  <i class="bi bi-clipboard" aria-hidden="true"></i>
-                </button>
-              {% endif %}
-            </li>
-            {% endwith %}
-          {% empty %}
-            <li class="usr-prf-empty usr-prf-empty-compact">
-              <i class="bi bi-building-slash" aria-hidden="true"></i>
-              <h3>Nenhuma instituição vinculada</h3>
-              <p>Quando seu perfil estiver associado a uma unidade, ela aparecerá aqui.</p>
-            </li>
-          {% endfor %}
-        </ul>
-      </section>
-
+    <div class="min-w-0 flex-grow-1">
+      <h1 class="entity-title">{{ nome_completo }}</h1>
+      <p class="entity-meta">
+        <span><i class="bi bi-envelope" aria-hidden="true"></i> {{ email_usuario }}</span>
+        <span><i class="bi bi-building" aria-hidden="true"></i> {{ inst_ativa_nome }}</span>
+        {% if usuario.sala %}<span><i class="bi bi-door-open" aria-hidden="true"></i> {{ usuario.sala }}</span>
+        {% elif perfil.sala %}<span><i class="bi bi-door-open" aria-hidden="true"></i> {{ perfil.sala }}</span>{% endif %}
+      </p>
     </div>
 
-  
+    <div class="fl-page-actions">
+      <a href="{% url 'usuario_editar_meu_perfil' %}" class="btn btn-primary">
+        <i class="bi bi-pencil-square" aria-hidden="true"></i> Editar perfil
+      </a>
+      <a href="{% url 'usuario_trocar_senha' %}" class="btn btn-secondary-custom">
+        <i class="bi bi-shield-lock" aria-hidden="true"></i> Trocar senha
+      </a>
+    </div>
   </div>
-  {% endwith %}
-{% endblock %}
+</section>
 
-{% block js %}
-  <script src="{% static 'js/usuario_perfil.js' %}"></script>
+<section class="stat-grid" aria-label="Resumo de reivindicações na unidade ativa">
+  <article class="fl-card fl-stat">
+    <span class="fl-stat-icon is-blue" aria-hidden="true"><i class="bi bi-folder2-open"></i></span>
+    <div><p class="fl-stat-value">{{ quantidade_reivindicacoes|default:0 }}</p><p class="fl-stat-label">Total de reivindicações</p></div>
+  </article>
+  <article class="fl-card fl-stat">
+    <span class="fl-stat-icon is-amber" aria-hidden="true"><i class="bi bi-hourglass-split"></i></span>
+    <div><p class="fl-stat-value">{{ reivindicacoes_pendentes|default:0 }}</p><p class="fl-stat-label">Em andamento</p></div>
+  </article>
+  <article class="fl-card fl-stat">
+    <span class="fl-stat-icon is-green" aria-hidden="true"><i class="bi bi-check-circle"></i></span>
+    <div><p class="fl-stat-value">{{ reivindicacoes_aprovadas|default:0 }}</p><p class="fl-stat-label">Aprovadas</p></div>
+  </article>
+</section>
+
+<div class="row g-4">
+  <div class="col-lg-6">
+    <section class="fl-card h-100" aria-labelledby="prfDadosTitulo">
+      <header class="fl-card-header">
+        <h2 class="fl-card-title" id="prfDadosTitulo"><i class="bi bi-person-vcard me-2" aria-hidden="true"></i>Dados cadastrais</h2>
+      </header>
+      <div class="fl-card-body">
+        <dl class="detail-list">
+          <div class="is-full"><dt>Nome completo</dt><dd>{{ nome_completo }}</dd></div>
+          <div class="is-full"><dt>E-mail</dt><dd>{{ email_usuario }}</dd></div>
+          <div><dt>Cadastro no sistema</dt>
+            <dd>{% if usuario.date_joined %}{{ usuario.date_joined|date:"d/m/Y" }}{% elif perfil.date_joined %}{{ perfil.date_joined|date:"d/m/Y" }}{% else %}Não informado{% endif %}</dd>
+          </div>
+        </dl>
+      </div>
+    </section>
+  </div>
+
+  <div class="col-lg-6">
+    <section class="fl-card h-100" aria-labelledby="prfInstTitulo">
+      <header class="fl-card-header">
+        <h2 class="fl-card-title" id="prfInstTitulo"><i class="bi bi-buildings me-2" aria-hidden="true"></i>Vínculos institucionais</h2>
+        <span class="status-badge status-outro has-icon">{{ instituicoes|length }}</span>
+      </header>
+      <ul class="list-rows">
+        {% for inst in instituicoes %}
+          <li class="list-row">
+            <span class="choice-icon" aria-hidden="true"><i class="bi bi-building"></i></span>
+            <div class="min-w-0 flex-grow-1">
+              <strong class="d-block fl-truncate">{{ inst.nome|default:"Instituição" }}</strong>
+              <span class="small text-subtle">CNPJ: <span class="cnpj-format">{{ inst.cnpj|default:"Não informado" }}</span></span>
+            </div>
+            {% if instituicao and inst.cnpj == instituicao.cnpj %}
+              <span class="status-badge status-devolvido">Ativa</span>
+            {% endif %}
+            {% if inst.cnpj %}
+              <button type="button" class="btn btn-ghost btn-icon" data-copy-text="{{ inst.cnpj }}"
+                      aria-label="Copiar CNPJ de {{ inst.nome }}" title="Copiar CNPJ">
+                <i class="bi bi-clipboard" aria-hidden="true"></i>
+              </button>
+            {% endif %}
+          </li>
+        {% empty %}
+          <li class="fl-card-body">
+            <div class="fl-empty">
+              <span class="fl-empty-icon" aria-hidden="true"><i class="bi bi-building-slash"></i></span>
+              <h3 class="fl-empty-title">Nenhuma instituição vinculada</h3>
+              <p class="fl-empty-text">Quando seu perfil estiver associado a uma unidade, ela aparecerá aqui.</p>
+            </div>
+          </li>
+        {% endfor %}
+      </ul>
+    </section>
+  </div>
+</div>
+{% endwith %}
 {% endblock %}

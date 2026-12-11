@@ -1,0 +1,9 @@
+{% comment %}Área de texto manual (id = name). Parâmetros: name · id (padrão: name) · label · value · required · placeholder · errors · rows{% endcomment %}
+<div>
+  <label class="form-label" for="{{ id|default:name }}">{{ label }}{% if required %} <span class="text-danger" aria-hidden="true">*</span>{% endif %}</label>
+  <textarea id="{{ id|default:name }}" name="{{ name }}" rows="{{ rows|default:3 }}" class="form-control{% if errors %} is-invalid{% endif %}"
+            {% if placeholder %}placeholder="{{ placeholder }}"{% endif %}
+            {% if required %}required aria-required="true"{% endif %}
+            {% if errors %}aria-invalid="true" aria-describedby="{{ id|default:name }}_erro"{% endif %}>{{ value|default_if_none:'' }}</textarea>
+  {% if errors %}<div class="invalid-feedback d-block" id="{{ id|default:name }}_erro">{% for e in errors %}{{ e }}{% if not forloop.last %} {% endif %}{% endfor %}</div>{% endif %}
+</div>

@@ -1,0 +1,8 @@
+{% comment %}Interruptor LGPD (contem_dados_sensiveis), renderizado pelo widget do form.{% endcomment %}
+<div class="form-check form-switch lgpd-switch">
+  {{ form.contem_dados_sensiveis }}
+  <label class="form-check-label fw-semibold" for="{{ form.contem_dados_sensiveis.id_for_label }}">
+    <i class="bi bi-shield-lock-fill" aria-hidden="true"></i> Contém dados pessoais sensíveis (LGPD: RG, CPF, cartão, crachá)
+  </label>
+  <p class="form-text mb-0">Quando marcado, a foto original e os detalhes específicos ficam ocultos na vitrine pública.</p>
+</div>

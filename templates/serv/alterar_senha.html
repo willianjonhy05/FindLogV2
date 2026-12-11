@@ -1,178 +1,50 @@
 {% extends "serv/base.html" %}
-{% load static %}
+{% comment %}Troca de senha do servidor (old_password · new_password1 · new_password2, widgets do form).{% endcomment %}
 
-{% block title %}Alterar Senha | {{ instituicao.nome }}{% endblock %}
-
-{% block extra_head %}
-<link rel="stylesheet" href="{% static 'css/salas.css' %}">
-{% endblock %}
+{% block title %}Alterar senha | {{ instituicao.nome }}{% endblock %}
+{% block page_id %}serv-senha{% endblock %}
 
 {% block content %}
-<div class="container-fluid px-0">
+<header class="fl-page-header">
+  <div>
+    <ol class="fl-breadcrumb">
+      <li><a href="{% url 'servidor_visualizar_meu_perfil' %}">Meu perfil</a></li>
+      <li aria-current="page">Senha</li>
+    </ol>
+    <h1 class="fl-page-title">Alterar senha</h1>
+    <p class="fl-page-subtitle">Segurança da conta de <strong>{{ perfil.nome|default:perfil.username }}</strong>.</p>
+  </div>
+</header>
 
-    <!-- ====================================================================
-         1. HERO CARD DO MÓDULO
-         ==================================================================== -->
-    <section class="dash-hero-card mb-4">
-        <div class="row align-items-center g-3">
-            <div class="col-12 col-lg-8">
-                <div class="d-flex align-items-center gap-3">
-                    <div class="dash-hero-icon d-none d-sm-grid">
-                        <i class="bi bi-shield-lock"></i>
-                    </div>
-                    <div>
-                        <h1 class="dash-hero-title mb-1">Alterar Senha</h1>
-                        <p class="dash-hero-subtitle mb-0">
-                            Segurança da conta de <strong>{{ perfil.nome|default:perfil.username }}</strong>
-                        </p>
-                    </div>
-                </div>
-            </div>
-
-            <div class="col-12 col-lg-4 text-start text-lg-end">
-                <div class="d-flex flex-wrap gap-2 justify-content-lg-end">
-                    <a href="{% url 'servidor_visualizar_meu_perfil' %}" class="dash-btn-hero btn-secondary-custom flex-fill flex-sm-grow-0">
-                        <i class="bi bi-arrow-left"></i> Meu Perfil
-                    </a>
-                </div>
-            </div>
-        </div>
-    </section>
-
-    <!-- ====================================================================
-         2. MENSAGENS FLASH E ERROS GLOBAIS
-         ==================================================================== -->
-    {% if messages %}
-        <div class="mb-3">
-            {% for message in messages %}
-                <div class="alert alert-{% if message.tags == 'error' %}danger{% else %}{{ message.tags }}{% endif %} alert-dismissible fade show shadow-sm" role="alert">
-                    <div class="d-flex align-items-center gap-2">
-                        <i class="bi bi-info-circle-fill"></i>
-                        <span>{{ message }}</span>
-                    </div>
-                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-                </div>
-            {% endfor %}
-        </div>
-    {% endif %}
-
-    {% if form.non_field_errors %}
-        <div class="alert alert-danger alert-dismissible fade show shadow-sm mb-3" role="alert">
-            {% for erro in form.non_field_errors %}
-                <div><i class="bi bi-exclamation-triangle-fill me-2"></i>{{ erro }}</div>
-            {% endfor %}
-            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-        </div>
-    {% endif %}
-
-    <div class="row g-4">
-        <!-- ================================================================
-             3. FORMULÁRIO
-             ================================================================ -->
-        <div class="col-12 col-lg-7">
-            <div class="sala-feed-card p-4">
-                <div class="border-bottom pb-3 mb-4">
-                    <h2 class="h5 fw-bold text-dark mb-0">
-                        <i class="bi bi-key me-2 text-primary"></i>Definir Nova Senha
-                    </h2>
-                </div>
-
-                <form method="POST" action="{% url 'servidor_alterar_senha' %}" novalidate>
-                    {% csrf_token %}
-
-                    <div class="mb-3">
-                        <label for="{{ form.old_password.id_for_label }}" class="form-label form-label-custom">Senha Atual <span class="text-danger">*</span></label>
-                        <div class="campo-senha">
-                            {{ form.old_password }}
-                            <button type="button"
-                                    class="toggle-senha"
-                                    data-target="{{ form.old_password.id_for_label }}"
-                                    aria-label="Mostrar senha"
-                                    aria-pressed="false">
-                                <i class="bi bi-eye"></i>
-                            </button>
-                        </div>
-                        {% for erro in form.old_password.errors %}<div class="invalid-feedback d-block">{{ erro }}</div>{% endfor %}
-                    </div>
-
-                    <hr class="my-4 opacity-25">
-
-                    <div class="mb-3">
-                        <label for="{{ form.new_password1.id_for_label }}" class="form-label form-label-custom">Nova Senha <span class="text-danger">*</span></label>
-                        <div class="campo-senha">
-                            {{ form.new_password1 }}
-                            <button type="button"
-                                    class="toggle-senha"
-                                    data-target="{{ form.new_password1.id_for_label }}"
-                                    aria-label="Mostrar senha"
-                                    aria-pressed="false">
-                                <i class="bi bi-eye"></i>
-                            </button>
-                        </div>
-                        {% for erro in form.new_password1.errors %}<div class="invalid-feedback d-block">{{ erro }}</div>{% endfor %}
-                        <div class="form-text small text-muted mt-2">
-                            {{ form.new_password1.help_text }}
-                        </div>
-                    </div>
-
-                    <div class="mb-4">
-                        <label for="{{ form.new_password2.id_for_label }}" class="form-label form-label-custom">Confirmar Nova Senha <span class="text-danger">*</span></label>
-                        <div class="campo-senha">
-                            {{ form.new_password2 }}
-                            <button type="button"
-                                    class="toggle-senha"
-                                    data-target="{{ form.new_password2.id_for_label }}"
-                                    aria-label="Mostrar senha"
-                                    aria-pressed="false">
-                                <i class="bi bi-eye"></i>
-                            </button>
-                        </div>
-                        {% for erro in form.new_password2.errors %}<div class="invalid-feedback d-block">{{ erro }}</div>{% endfor %}
-                    </div>
-
-                    <div class="d-flex flex-column flex-sm-row justify-content-end gap-2">
-                        <a href="{% url 'servidor_visualizar_meu_perfil' %}" class="btn btn-secondary-custom">Cancelar</a>
-                        <button type="submit" class="btn btn-primary-custom">
-                            <i class="bi bi-shield-check me-1"></i> Alterar Senha
-                        </button>
-                    </div>
-                </form>
-            </div>
-        </div>
-
-        <!-- ================================================================
-             4. PAINEL LATERAL: ORIENTAÇÕES
-             ================================================================ -->
-        <div class="col-12 col-lg-5">
-            <div class="sala-feed-card p-4">
-                <h2 class="h6 fw-bold text-dark border-bottom pb-3 mb-3">
-                    <i class="bi bi-info-circle me-2 text-primary"></i>Boas Práticas de Segurança
-                </h2>
-
-                <ul class="small text-secondary-custom ps-3 mb-0">
-                    <li class="mb-2">Use uma senha com pelo menos 8 caracteres.</li>
-                    <li class="mb-2">Combine letras maiúsculas, minúsculas, números e símbolos.</li>
-                    <li class="mb-2">Não reutilize senhas de outros serviços.</li>
-                    <li class="mb-2">Nunca compartilhe sua senha com colegas.</li>
-                    <li>Após a alteração, sua sessão atual será mantida.</li>
-                </ul>
-            </div>
-
-            <div class="sala-feed-card p-4 mt-4">
-                <div class="d-flex align-items-center gap-2 mb-2">
-                    <i class="bi bi-shield-exclamation text-warning fs-5"></i>
-                    <h6 class="fw-bold mb-0 text-dark">Esqueceu a senha atual?</h6>
-                </div>
-                <p class="mb-0 text-muted small">
-                    Solicite ao administrador da instituição o procedimento de redefinição de credenciais. Por segurança, a troca exige a confirmação da senha vigente.
-                </p>
-            </div>
-        </div>
+<div class="split">
+  <form method="POST" action="{% url 'servidor_alterar_senha' %}" novalidate class="fl-card fl-card-body fl-stack">
+    {% csrf_token %}
+    {% if form.non_field_errors %}<div class="alert alert-danger mb-0" role="alert">{% for erro in form.non_field_errors %}<div>{{ erro }}</div>{% endfor %}</div>{% endif %}
+    {% include "partials/_password_widget.html" with field=form.old_password label="Senha atual" %}
+    {% include "partials/_password_widget.html" with field=form.new_password1 label="Nova senha" help=form.new_password1.help_text %}
+    {% include "partials/_password_widget.html" with field=form.new_password2 label="Confirmar nova senha" %}
+    {% include "partials/_password_rules.html" with pwd_input=form.new_password1.id_for_label pwd_confirm=form.new_password2.id_for_label %}
+    <div class="fl-form-actions">
+      <a href="{% url 'servidor_visualizar_meu_perfil' %}" class="btn btn-secondary-custom">Cancelar</a>
+      <button type="submit" class="btn btn-primary"><i class="bi bi-shield-check" aria-hidden="true"></i> Alterar senha</button>
     </div>
+  </form>
 
+  <aside class="split-aside fl-stack">
+    <section class="fl-card fl-card-body">
+      <h2 class="fl-card-title fs-6 mb-3">Boas práticas</h2>
+      <ul class="small text-muted-strong ps-3 mb-0 fl-stack gap-1">
+        <li>Use pelo menos 8 caracteres.</li>
+        <li>Combine letras maiúsculas, minúsculas, números e símbolos.</li>
+        <li>Não reutilize senhas de outros serviços.</li>
+        <li>Nunca compartilhe sua senha.</li>
+        <li>Após a alteração, sua sessão atual é mantida.</li>
+      </ul>
+    </section>
+    <section class="info-callout">
+      <i class="bi bi-shield-exclamation info-callout-icon" aria-hidden="true"></i>
+      <div><strong class="info-callout-title">Esqueceu a senha atual?</strong>Solicite ao administrador da instituição a redefinição de credenciais. Por segurança, a troca exige a senha vigente.</div>
+    </section>
+  </aside>
 </div>
-{% endblock %}
-
-{% block extra_scripts %}
-<script src="{% static 'js/auth-password-toggle.js' %}"></script>
 {% endblock %}

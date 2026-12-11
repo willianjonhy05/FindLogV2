@@ -91,17 +91,29 @@ class FrontendRefactorTestCase(TestCase):
         for token in ("--azul-escuro", "--laranja-destaque", "--cor-sucesso", "--font-sans", "--space-4"):
             self.assertIn(token, tokens)
 
-        # Importado nas páginas principais e bases
+        # As bases de cada papel herdam de templates/base.html, que importa os tokens
         for rel_path in (
             "templates/adm/base.html",
             "templates/serv/base.html",
             "templates/usuario/base.html",
+        ):
+            conteudo = (base_dir / rel_path).read_text(encoding="utf-8")
+            self.assertIn('{% extends "base.html" %}', conteudo, msg=f"{rel_path} deve herdar de base.html")
+
+        # Importado uma única vez, na base global herdada por todas as páginas
+        base_global = (base_dir / "templates" / "base.html").read_text(encoding="utf-8")
+        self.assertIn("css/tokens.css", base_global)
+        for rel_path in (
             "templates/public/index.html",
             "templates/public/login.html",
             "templates/public/vitrine.html",
         ):
             conteudo = (base_dir / rel_path).read_text(encoding="utf-8")
-            self.assertIn("css/tokens.css", conteudo, msg=f"tokens.css ausente em {rel_path}")
+            self.assertRegex(
+                conteudo,
+                r'\{% extends "(base\.html|public/base_auth\.html)" %\}',
+                msg=f"{rel_path} deve herdar da base que importa tokens.css",
+            )
 
         # Arquivos obsoletos removidos
         self.assertFalse((base_dir / "static" / "js" / "olho_login.js").exists())

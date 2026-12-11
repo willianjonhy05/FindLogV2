@@ -1,404 +1,105 @@
 {% extends "serv/base.html" %}
-{% load static %}
+{% comment %}
+  Lista de itens da unidade (também usada por "itens por sala" e "itens por
+  categoria"). Filtros GET: q · categoria · status · meus_itens.
+{% endcomment %}
 
-{% block title %}{{ titulo }} | {{ instituicao.nome }}{% endblock %}
-
-{% block extra_head %}
-<link rel="stylesheet" href="{% static 'css/salas.css' %}">
-{% endblock %}
+{% block title %}{{ titulo|default:"Itens" }} | {{ instituicao.nome }}{% endblock %}
+{% block page_id %}serv-itens{% endblock %}
 
 {% block content %}
-<div class="container-fluid px-0">
+<header class="fl-page-header">
+  <div>
+    <h1 class="fl-page-title">{{ titulo|default:"Itens" }}</h1>
+    {% if subtitulo %}<p class="fl-page-subtitle">{{ subtitulo }}</p>{% endif %}
+  </div>
+  <div class="fl-page-actions">
+    <a href="{% url 'servidor_cadastra_item' %}" class="btn btn-primary"><i class="bi bi-plus-lg" aria-hidden="true"></i> Registrar item</a>
+  </div>
+</header>
 
-    <!-- ====================================================================
-         1. HERO CARD DO MÓDULO (Header Institucional)
-         ==================================================================== -->
-    <section class="dash-hero-card mb-4">
-        <div class="row align-items-center g-3">
-            <div class="col-12 col-lg-7">
+<form method="GET" action="{% url 'servidor_listar_itens' %}" class="fl-card fl-card-body filter-bar" role="search" data-no-loading>
+  <div class="fl-input-icon">
+    <i class="bi bi-search" aria-hidden="true"></i>
+    <label for="itemBusca" class="visually-hidden">Buscar itens</label>
+    <input type="search" id="itemBusca" name="q" class="form-control" placeholder="Código, nome, modelo, cor…" value="{{ termo_busca }}">
+  </div>
+  <label for="itemCategoria" class="visually-hidden">Categoria</label>
+  <select id="itemCategoria" name="categoria" class="form-select">
+    <option value="">Todas as categorias</option>
+    {% for cat in categorias %}
+      <option value="{{ cat.pk }}" {% if categoria_filtro == cat.pk|stringformat:"s" %}selected{% endif %}>{{ cat.nome }}</option>
+    {% endfor %}
+  </select>
+  <label for="itemStatus" class="visually-hidden">Status</label>
+  <select id="itemStatus" name="status" class="form-select">
+    <option value="">Todos os status</option>
+    {% for valor, label in status_choices %}
+      <option value="{{ valor }}" {% if status_filtro == valor|stringformat:"s" %}selected{% endif %}>{{ label }}</option>
+    {% endfor %}
+  </select>
+  <div class="form-check form-switch mb-0">
+    <input class="form-check-input" type="checkbox" role="switch" id="filtroMeusItens" name="meus_itens" value="1" {% if apenas_meus_itens %}checked{% endif %}>
+    <label class="form-check-label small fw-semibold" for="filtroMeusItens">Meus registros</label>
+  </div>
+  <button type="submit" class="btn btn-secondary-custom"><i class="bi bi-funnel" aria-hidden="true"></i> Filtrar</button>
+  {% if termo_busca or categoria_filtro or status_filtro or apenas_meus_itens %}
+    <a href="{% url 'servidor_listar_itens' %}" class="btn btn-ghost">Limpar</a>
+  {% endif %}
+</form>
+
+<section class="fl-card" aria-label="Lista de itens">
+  {% if page_obj %}
+    <div class="fl-table-wrap">
+      <table class="fl-table fl-table-stack">
+        <thead>
+          <tr><th scope="col">Item</th><th scope="col">Categoria</th><th scope="col">Status</th><th scope="col">Registro</th><th scope="col" class="text-end">Ações</th></tr>
+        </thead>
+        <tbody>
+          {% for item in page_obj %}
+            <tr>
+              <td class="col-primary" data-label="Item">
                 <div class="d-flex align-items-center gap-3">
-                    <div class="dash-hero-icon d-none d-sm-grid">
-                        <i class="bi bi-box-seam-fill"></i>
-                    </div>
-                    <div>
-                        <h1 class="dash-hero-title">
-                            {{ titulo }}
-                        </h1>
-                        <p class="dash-hero-subtitle">
-                            {{ subtitulo }}
-                        </p>
-                    </div>
+                  <span class="claim-thumb fl-thumb-sm">
+                    {% if item.thumbnail %}<img src="{{ item.thumbnail.url }}" alt="" loading="lazy">
+                    {% elif item.foto %}<img src="{{ item.foto.url }}" alt="" loading="lazy">
+                    {% else %}<i class="bi bi-image" aria-hidden="true"></i>{% endif %}
+                  </span>
+                  <div class="min-w-0">
+                    <a href="{% url 'servidor_detalhes_item' item.uuid %}" class="fw-semibold">{{ item.nome|default:"Item sem nome" }}</a>
+                    <span class="d-block font-mono small text-subtle">#{{ item.codigo|default:item.uuid|stringformat:".8s" }}</span>
+                  </div>
                 </div>
-            </div>
-            
-            <!-- Botões de Ação Rápida no Hero -->
-            <div class="col-12 col-lg-5 text-start text-lg-end">
-                <div class="d-flex flex-wrap gap-2 justify-content-lg-end">
-                    <a href="{% url 'servidor_cadastra_item' %}" class="dash-btn-hero btn-primary-custom flex-fill flex-sm-grow-0">
-                        <i class="bi bi-plus-circle-fill"></i> Novo Item
-                    </a>
-                </div>
-            </div>
-        </div>
-    </section>
-
-    <!-- ====================================================================
-         2. MENSAGENS FLASH (FALLBACK DE COMPATIBILIDADE)
-         ==================================================================== -->
-    {% if messages %}
-        <div class="mb-3">
-            {% for message in messages %}
-                <div class="alert alert-{% if message.tags == 'error' %}danger{% else %}{{ message.tags }}{% endif %} alert-dismissible fade show shadow-sm" role="alert">
-                    <div class="d-flex align-items-center gap-2">
-                        <i class="bi bi-info-circle-fill"></i>
-                        <span>{{ message }}</span>
-                    </div>
-                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-                </div>
-            {% endfor %}
-        </div>
-    {% endif %}
-
-    <!-- ====================================================================
-         3. BARRA DE PESQUISA E FILTROS COMPACTA
-         ==================================================================== -->
-    <div class="sala-search-container mb-3 mb-md-4">
-        <form method="GET" action="{% url 'servidor_listar_itens' %}" class="row g-2 align-items-center m-0">
-            <!-- Campo de Texto -->
-            <div class="col-12 col-lg-4 px-0">
-                <div class="input-group sala-search-input-group align-items-center">
-                    <span class="sala-search-icon-addon">
-                        <i class="bi bi-search"></i>
-                    </span>
-                    <input type="text" name="q" class="form-control sala-search-field" 
-                           placeholder="Código, nome, modelo, cor..." 
-                           value="{{ termo_busca }}">
-                </div>
-            </div>
-
-            <!-- Filtro de Categoria -->
-            <div class="col-6 col-md-4 col-lg-2 px-0 ps-lg-2">
-                <select name="categoria" class="form-select form-select-custom h-100" style="border-radius: 8px; font-size: 0.9rem;">
-                    <option value="">Todas Categorias</option>
-                    {% for cat in categorias %}
-                        <option value="{{ cat.pk }}" {% if categoria_filtro == cat.pk|stringformat:"s" %}selected{% endif %}>
-                            {{ cat.nome }}
-                        </option>
-                    {% endfor %}
-                </select>
-            </div>
-
-            <!-- Filtro de Status -->
-            <div class="col-6 col-md-4 col-lg-2 ps-2 pe-0">
-                <select name="status" class="form-select form-select-custom h-100" style="border-radius: 8px; font-size: 0.9rem;">
-                    <option value="">Todos Status</option>
-                    {% for valor, label in status_choices %}
-                        <option value="{{ valor }}" {% if status_filtro == valor|stringformat:"s" %}selected{% endif %}>
-                            {{ label }}
-                        </option>
-                    {% endfor %}
-                </select>
-            </div>
-
-            <!-- Filtro: Cadastrados por Mim -->
-            <div class="col-7 col-md-4 col-lg-2 px-0 ps-md-2">
-                <div class="form-check form-switch d-flex align-items-center gap-2 bg-white border rounded px-3 py-2 m-0 h-100" style="border-radius: 8px !important;">
-                    <input class="form-check-input m-0" type="checkbox" role="switch" id="filtroMeusItens" name="meus_itens" value="1" {% if apenas_meus_itens %}checked{% endif %}>
-                    <label class="form-check-label small fw-semibold text-dark text-nowrap mb-0" for="filtroMeusItens" style="cursor: pointer;">
-                        Meus registros
-                    </label>
-                </div>
-            </div>
-
-            <!-- Botões de Ação -->
-            <div class="col-5 col-md-12 col-lg-2 ps-2 ps-md-0 ps-lg-2 pe-0 d-flex gap-1">
-                <button type="submit" class="sala-btn-search flex-grow-1" title="Filtrar">
-                    <i class="bi bi-filter"></i>
-                    <span>Filtrar</span>
-                </button>
-                {% if termo_busca or categoria_filtro or status_filtro or apenas_meus_itens %}
-                    <a href="{% url 'servidor_listar_itens' %}" class="sala-btn-clear" title="Limpar filtros" aria-label="Limpar filtros">
-                        <i class="bi bi-x-lg"></i>
-                    </a>
+              </td>
+              <td data-label="Categoria">{{ item.categoria.nome|default:"Não classificado" }}</td>
+              <td data-label="Status">{% include "partials/_status_item.html" with item=item %}</td>
+              <td data-label="Registro">
+                <span class="text-nowrap">{{ item.data_registro|date:"d/m/Y H:i" }}</span>
+                {% if item.usuario_registro %}
+                  <span class="d-block small {% if item.usuario_registro_id == request.user.id %}text-brand fw-semibold{% else %}text-subtle{% endif %}">
+                    {% if item.usuario_registro_id == request.user.id %}Por você{% else %}Por {{ item.usuario_registro.primeiro_nome|default:item.usuario_registro.nome }}{% endif %}
+                  </span>
                 {% endif %}
-            </div>
-        </form>
+              </td>
+              <td class="col-actions" data-label="Ações">
+                <div class="fl-row-actions">
+                  <a href="{% url 'servidor_detalhes_item' item.uuid %}" class="btn btn-ghost btn-icon" title="Ver detalhes e reivindicações" aria-label="Ver item {{ item.nome }}"><i class="bi bi-eye" aria-hidden="true"></i></a>
+                  <a href="{% url 'servidor_atualizar_item' item.uuid %}" class="btn btn-ghost btn-icon" title="Editar" aria-label="Editar item {{ item.nome }}"><i class="bi bi-pencil" aria-hidden="true"></i></a>
+                </div>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
     </div>
+  {% elif termo_busca or categoria_filtro or status_filtro or apenas_meus_itens %}
+    {% url 'servidor_listar_itens' as url_limpar %}
+    {% include "partials/_empty.html" with icon="bi-search" title="Nenhum item encontrado" text="Nenhum item corresponde aos filtros selecionados." action_url=url_limpar action_label="Limpar filtros" action_icon="bi-arrow-counterclockwise" %}
+  {% else %}
+    {% url 'servidor_cadastra_item' as url_novo %}
+    {% include "partials/_empty.html" with icon="bi-inbox" title="Nenhum item cadastrado" text="Os itens registrados nesta unidade aparecerão aqui." action_url=url_novo action_label="Registrar item" action_icon="bi-plus-lg" %}
+  {% endif %}
+</section>
 
-    <!-- ====================================================================
-         4. VISUALIZAÇÃO 1: FEED CARDS NO MOBILE (< 768px)
-         Estilo Social Media Corporativo com Metadados em Chips
-         ==================================================================== -->
-    <div class="d-md-none">
-        {% for item in page_obj %}
-            <article class="sala-feed-card">
-                <!-- Topo: Título e Status Badge -->
-                <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
-                    <div class="d-flex align-items-center gap-2">
-                        {% if item.foto %}
-                            <img src="{{ item.foto.url }}" alt="{{ item.nome }}" class="rounded border object-fit-cover" style="width: 44px; height: 44px;">
-                        {% else %}
-                            <div class="rounded bg-light border d-flex align-items-center justify-content-center text-muted" style="width: 44px; height: 44px;">
-                                <i class="bi bi-image fs-5"></i>
-                            </div>
-                        {% endif %}
-                        <div>
-                            <h2 class="sala-feed-card-title mb-0">{{ item.nome|default:"Item sem identificação" }}</h2>
-                            <small class="text-muted font-monospace">#{{ item.codigo|default:item.uuid|stringformat:".8s" }}</small>
-                        </div>
-                    </div>
-
-                    {% if item.status == 1 %}
-                        <span class="sala-badge sala-badge-inactive">
-                            <i class="bi bi-exclamation-circle-fill"></i> Perdido
-                        </span>
-                    {% elif item.status == 2 %}
-                        <span class="sala-badge" style="background: rgba(245, 158, 11, 0.12); color: #d97706;">
-                            <i class="bi bi-box-arrow-in-down"></i> Encontrado
-                        </span>
-                    {% elif item.status == 3 %}
-                        <span class="sala-badge sala-badge-active">
-                            <i class="bi bi-check-circle-fill"></i> Devolvido
-                        </span>
-                    {% else %}
-                        <span class="sala-badge bg-secondary-subtle text-secondary">
-                            <i class="bi bi-question-circle"></i> Outro
-                        </span>
-                    {% endif %}
-                </div>
-
-                <!-- Categoria e Especificações Rápidas -->
-                <div class="mb-2 d-flex flex-wrap gap-1">
-                    {% if item.categoria %}
-                        <span class="sala-badge-code">
-                            <i class="bi bi-tag-fill me-1 text-muted"></i>{{ item.categoria.nome }}
-                        </span>
-                    {% endif %}
-                    
-                    {% if item.usuario_registro_id == request.user.id %}
-                        <span class="sala-badge-code text-primary">
-                            <i class="bi bi-person-check-fill me-1"></i>Registrado por você
-                        </span>
-                    {% endif %}
-                </div>
-
-            
-                <!-- Bloco de Metadados em Chips -->
-                <div class="sala-meta-grid">
-                    
-                    <span class="sala-meta-chip">
-                        <i class="bi bi-calendar3"></i>
-                        <span>{{ item.data_registro|date:"d/m/Y H:i" }}</span>
-                    </span>
-                </div>
-
-                <!-- Rodapé: Ações Rápidas -->
-                <div class="sala-feed-card-footer">
-                    <span class="text-secondary-custom small fw-semibold">Ações</span>
-                    <div class="sala-actions-group">
-                        <a href="{% url 'servidor_detalhes_item' item.uuid %}" class="sala-action-icon sala-action-icon-view" title="Visualizar detalhes do item" aria-label="Visualizar item {{ item.nome }}">
-                            <i class="bi bi-eye"></i>
-                        </a>
-                        <a href="{% url 'servidor_atualizar_item' item.uuid %}" class="sala-action-icon sala-action-icon-edit" title="Editar item" aria-label="Editar item {{ item.nome }}">
-                            <i class="bi bi-pencil"></i>
-                        </a>
-                        <a href="{% url 'servidor_detalhes_item' item.uuid %}" class="sala-action-icon" style="color: #6366f1; background: rgba(99, 102, 241, 0.08);" title="Ver reivindicações" aria-label="Reivindicações de {{ item.nome }}">
-                            <i class="bi bi-person-raised-hand"></i>
-                        </a>
-                    </div>
-                </div>
-            </article>
-        {% empty %}
-            <div class="sala-feed-card text-center py-5">
-                <i class="bi bi-inbox fs-1 d-block mb-2 text-secondary opacity-50"></i>
-                {% if termo_busca or categoria_filtro or status_filtro or apenas_meus_itens %}
-                    <p class="mb-0 text-secondary-custom">
-                        Nenhum item encontrado para os filtros selecionados.
-                    </p>
-                {% else %}
-                    <p class="mb-0 text-secondary-custom">
-                        Nenhum item cadastrado nesta unidade até o momento.
-                    </p>
-                {% endif %}
-            </div>
-        {% endfor %}
-    </div>
-
-    <!-- ====================================================================
-         5. VISUALIZAÇÃO 2: TABELA NO DESKTOP (>= 768px)
-         ==================================================================== -->
-    <div class="sala-table-container d-none d-md-block">
-        <div class="table-responsive">
-            <table class="table sala-table align-middle mb-0">
-                <thead>
-                    <tr>
-                        <th class="ps-4">Código / Item</th>
-                        <th>Categoria</th>
-                        
-                        <th>Status</th>
-                        <th>Registro</th>
-                        <th class="pe-4 text-end">Ações</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for item in page_obj %}
-                        <tr>
-                            <!-- Código / Imagem / Nome -->
-                            <td class="ps-4">
-                                <div class="d-flex align-items-center gap-3">
-                                    {% if item.foto %}
-                                        <img src="{{ item.foto.url }}" alt="{{ item.nome }}" class="rounded border object-fit-cover" style="width: 44px; height: 44px;">
-                                    {% else %}
-                                        <div class="rounded bg-light border d-flex align-items-center justify-content-center text-muted" style="width: 44px; height: 44px;">
-                                            <i class="bi bi-image fs-5"></i>
-                                        </div>
-                                    {% endif %}
-                                    <div>
-                                        <strong class="d-block text-dark">{{ item.nome|default:"Item sem nome" }}</strong>
-                                        <span class="sala-badge-code">
-                                            #{{ item.codigo|default:item.uuid|stringformat:".8s" }}
-                                        </span>
-                                    </div>
-                                </div>
-                            </td>
-
-                            <!-- Categoria -->
-                            <td>
-                                {% if item.categoria %}
-                                    <span class="badge bg-light text-dark border">
-                                        {{ item.categoria.nome }}
-                                    </span>
-                                {% else %}
-                                    <span class="text-muted small">Não classificado</span>
-                                {% endif %}
-                            </td>
-
-                         
-                            <!-- Status -->
-                            <td>
-                                {% if item.status == 1 %}
-                                    <span class="sala-badge sala-badge-inactive">
-                                        <i class="bi bi-exclamation-circle-fill"></i> Perdido
-                                    </span>
-                                {% elif item.status == 2 %}
-                                    <span class="sala-badge" style="background: rgba(245, 158, 11, 0.12); color: #d97706;">
-                                        <i class="bi bi-box-arrow-in-down"></i> Encontrado
-                                    </span>
-                                {% elif item.status == 3 %}
-                                    <span class="sala-badge sala-badge-active">
-                                        <i class="bi bi-check-circle-fill"></i> Devolvido
-                                    </span>
-                                {% else %}
-                                    <span class="sala-badge bg-secondary-subtle text-secondary">
-                                        <i class="bi bi-question-circle"></i> Outro
-                                    </span>
-                                {% endif %}
-                            </td>
-
-                            <!-- Data de Registro e Responsável -->
-                            <td>
-                                <span class="small text-nowrap text-secondary-custom">
-                                    {{ item.data_registro|date:"d/m/Y" }} · {{ item.data_registro|date:"H:i" }}
-                                </span>
-                                {% if item.usuario_registro %}
-                                    <small class="d-block {% if item.usuario_registro_id == request.user.id %}text-primary fw-semibold{% else %}text-muted{% endif %}">
-                                        {% if item.usuario_registro_id == request.user.id %}
-                                            Por você
-                                        {% else %}
-                                            Por {{ item.usuario_registro.primeiro_nome|default:item.usuario_registro.nome }}
-                                        {% endif %}
-                                    </small>
-                                {% endif %}
-                            </td>
-
-                            <!-- Ações -->
-                            <td class="pe-4 text-end">
-                                <div class="sala-actions-group justify-content-end">
-                                    <a href="{% url 'servidor_detalhes_item' item.uuid %}" class="sala-action-icon sala-action-icon-view" title="Visualizar detalhes" aria-label="Visualizar item {{ item.nome }}">
-                                        <i class="bi bi-eye"></i>
-                                    </a>
-                                    <a href="{% url 'servidor_atualizar_item' item.uuid %}" class="sala-action-icon sala-action-icon-edit" title="Editar item" aria-label="Editar item {{ item.nome }}">
-                                        <i class="bi bi-pencil"></i>
-                                    </a>
-                                    <a href="{% url 'servidor_detalhes_item' item.uuid %}" class="sala-action-icon" style="color: #6366f1; background: rgba(99, 102, 241, 0.08);" title="Reivindicações do item" aria-label="Reivindicações de {{ item.nome }}">
-                                        <i class="bi bi-person-raised-hand"></i>
-                                    </a>
-                                </div>
-                            </td>
-                        </tr>
-                    {% empty %}
-                        <tr>
-                            <td colspan="7" class="text-center py-5">
-                                <div class="py-3">
-                                    <i class="bi bi-inbox fs-1 d-block mb-2 text-secondary opacity-50"></i>
-                                    {% if termo_busca or categoria_filtro or status_filtro or apenas_meus_itens %}
-                                        <p class="mb-0 text-secondary-custom">
-                                            Nenhum item encontrado para os filtros selecionados.
-                                        </p>
-                                    {% else %}
-                                        <p class="mb-0 text-secondary-custom">
-                                            Nenhum item cadastrado nesta unidade até o momento.
-                                        </p>
-                                    {% endif %}
-                                </div>
-                            </td>
-                        </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
-        </div>
-    </div>
-
-    <!-- ====================================================================
-         6. PAGINAÇÃO (Preservando parâmetros de busca, categoria, status e meus_itens)
-         ==================================================================== -->
-    {% if page_obj.has_other_pages %}
-        <div class="sala-pagination-bar mt-3 mt-md-0 rounded-bottom-4 d-flex flex-column flex-sm-row justify-content-between align-items-center gap-3">
-            <span class="text-secondary-custom small text-center text-sm-start">
-                Mostrando <strong>{{ page_obj.start_index }}</strong> a <strong>{{ page_obj.end_index }}</strong> de <strong>{{ total_itens }}</strong> itens
-            </span>
-            
-            <nav aria-label="Navegação de páginas">
-                <ul class="pagination pagination-sm m-0 gap-1">
-                    {% if page_obj.has_previous %}
-                        <li class="page-item sala-page-item">
-                            <a class="page-link sala-page-link" href="?page={{ page_obj.previous_page_number }}{% if termo_busca %}&q={{ termo_busca }}{% endif %}{% if categoria_filtro %}&categoria={{ categoria_filtro }}{% endif %}{% if status_filtro %}&status={{ status_filtro }}{% endif %}{% if apenas_meus_itens %}&meus_itens=1{% endif %}" aria-label="Página anterior">
-                                <i class="bi bi-chevron-left"></i>
-                            </a>
-                        </li>
-                    {% else %}
-                        <li class="page-item sala-page-item disabled">
-                            <span class="page-link sala-page-link" aria-hidden="true"><i class="bi bi-chevron-left"></i></span>
-                        </li>
-                    {% endif %}
-
-                    {% for num in page_obj.paginator.page_range %}
-                        {% if page_obj.number == num %}
-                            <li class="page-item sala-page-item active" aria-current="page">
-                                <span class="page-link sala-page-link">{{ num }}</span>
-                            </li>
-                        {% elif num > page_obj.number|add:'-3' and num < page_obj.number|add:'3' %}
-                            <li class="page-item sala-page-item">
-                                <a class="page-link sala-page-link" href="?page={{ num }}{% if termo_busca %}&q={{ termo_busca }}{% endif %}{% if categoria_filtro %}&categoria={{ categoria_filtro }}{% endif %}{% if status_filtro %}&status={{ status_filtro }}{% endif %}{% if apenas_meus_itens %}&meus_itens=1{% endif %}">{{ num }}</a>
-                            </li>
-                        {% endif %}
-                    {% endfor %}
-
-                    {% if page_obj.has_next %}
-                        <li class="page-item sala-page-item">
-                            <a class="page-link sala-page-link" href="?page={{ page_obj.next_page_number }}{% if termo_busca %}&q={{ termo_busca }}{% endif %}{% if categoria_filtro %}&categoria={{ categoria_filtro }}{% endif %}{% if status_filtro %}&status={{ status_filtro }}{% endif %}{% if apenas_meus_itens %}&meus_itens=1{% endif %}" aria-label="Próxima página">
-                                <i class="bi bi-chevron-right"></i>
-                            </a>
-                        </li>
-                    {% else %}
-                        <li class="page-item sala-page-item disabled">
-                            <span class="page-link sala-page-link" aria-hidden="true"><i class="bi bi-chevron-right"></i></span>
-                        </li>
-                    {% endif %}
-                </ul>
-            </nav>
-        </div>
-    {% endif %}
-
-</div>
+{% include "partials/_pagination.html" with page_obj=page_obj label="Paginação de itens" %}
 {% endblock %}

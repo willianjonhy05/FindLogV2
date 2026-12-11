@@ -1,158 +1,57 @@
-{% load static %}
-<!DOCTYPE html>
-<html lang="pt-BR">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Recuperar Senha | FindLog</title>
+{% extends "public/base_auth.html" %}
+{% comment %}
+  Recuperação de senha. Campo enviado: identificador (e-mail ou CPF).
+{% endcomment %}
 
-    <!-- Meta Description -->
-    <meta name="description" content="Recupere o acesso à sua conta no FindLog. Informe seu e-mail cadastrado ou CPF para receber uma senha provisória.">
+{% block title %}Recuperar senha{% endblock %}
+{% block meta_description %}Recupere o acesso à sua conta no FindLog. Informe seu e-mail cadastrado ou CPF para receber uma senha provisória.{% endblock %}
 
-    <!-- Meta Keywords -->
-    <meta name="keywords" content="FindLog, recuperar senha, esqueci minha senha, achados e perdidos, redefinir acesso">
+{% block auth_top_action %}
+  <a href="{% url 'login' %}" class="btn btn-ghost btn-sm">
+    <i class="bi bi-arrow-left" aria-hidden="true"></i> Voltar ao login
+  </a>
+{% endblock %}
 
-    <meta name="author" content="Primeira Classe Team Dev">
-    <meta name="theme-color" content="#1A2B45">
+{% block auth_content %}
+<header class="auth-header">
+  <span class="auth-icon" aria-hidden="true"><i class="bi bi-key"></i></span>
+  <h1 class="auth-title">Esqueceu a senha?</h1>
+  <p class="auth-subtitle">Informe seu e-mail cadastrado ou CPF. Enviaremos uma senha provisória para o seu e-mail.</p>
+</header>
 
-    <!-- Favicons -->
-    <link rel="icon" type="image/png" href="{% static 'img/findlog_32x32.jpg' %}">
-    <link rel="apple-touch-icon" href="{% static 'img/findlog_180x180.jpg' %}" />
-    <link rel="icon" href="{% static 'img/findlog_32x32.jpg' %}" sizes="32x32" />
-    <link rel="icon" href="{% static 'img/findlog_192x192.jpg' %}" sizes="192x192" />
+{% if form.non_field_errors %}
+  <div class="alert alert-danger d-flex gap-2 align-items-start" role="alert">
+    <i class="bi bi-exclamation-octagon-fill mt-1" aria-hidden="true"></i>
+    <div>{% for erro in form.non_field_errors %}<div>{{ erro }}</div>{% endfor %}</div>
+  </div>
+{% endif %}
 
-    <!-- Open Graph -->
-    <meta property="og:type" content="website">
-    <meta property="og:site_name" content="FindLog">
-    <meta property="og:title" content="Recuperar Senha - FindLog">
-    <meta property="og:description" content="Sistema para gerenciamento de objetos achados e perdidos; facilitando a devolução dos itens a seus proprietários.">
-    <meta property="og:image" content="https://missaemteresina.com.br/static/img/logo/logo_1200x630.png">
-    <meta property="og:url" content="https://findlog.com.br/">
-    <meta property="og:locale" content="pt_BR">
-    <meta property="og:image:width" content="1200">
-    <meta property="og:image:height" content="630">
-    <meta property="og:image:type" content="image/png">
+<form method="POST" action="{% url 'recuperar_senha' %}" novalidate class="fl-stack">
+  {% csrf_token %}
 
-    <!-- Twitter Meta Tags -->
-    <meta name="twitter:card" content="summary_large_image">
-    <meta name="twitter:title" content="Recuperar Senha - FindLog">
-    <meta name="twitter:description" content="Sistema para gerenciamento de objetos achados e perdidos; facilitando a devolução dos itens a seus proprietários.">
-    <meta name="twitter:image" content="https://missaemteresina.com.br/static/img/logo/logo_1200x630.png">
-    <meta property="twitter:domain" content="https://findlog.com.br/">
-    <meta property="twitter:url" content="https://findlog.com.br/">
-    <meta name="twitter:site" content="@findlog">
+  <div>
+    <label for="id_identificador" class="form-label">E-mail ou CPF</label>
+    <div class="fl-input-icon">
+      <i class="bi bi-person-vcard" aria-hidden="true"></i>
+      <input id="id_identificador" type="text" name="identificador"
+             class="form-control {% if form.identificador.errors %}is-invalid{% endif %}"
+             placeholder="seu@email.com ou 000.000.000-00"
+             value="{{ form.identificador.value|default:'' }}"
+             autocomplete="username" required autofocus
+             {% if form.identificador.errors %}aria-invalid="true" aria-describedby="identificador-erro"{% endif %}>
+    </div>
+    {% if form.identificador.errors %}
+      <div id="identificador-erro" class="invalid-feedback d-block">{% for erro in form.identificador.errors %}{{ erro }} {% endfor %}</div>
+    {% endif %}
+  </div>
 
-    <!-- Fonte Inter -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-    
-    <!-- Bootstrap 5.3 & Icons -->
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.css" rel="stylesheet">
-    
-    <!-- Custom CSS -->
-    <link rel="stylesheet" href="{% static 'css/login.css' %}">
-</head>
-<body class="login-body">
+  <button type="submit" class="btn btn-primary btn-lg w-100">
+    <i class="bi bi-send" aria-hidden="true"></i> Enviar senha provisória
+  </button>
+</form>
 
-    <main class="login-container">
-        
-        <!-- CARD DE RECUPERAÇÃO DE SENHA -->
-        <div class="login-card">
-            
-            <!-- IDENTIDADE VISUAL / LOGO -->
-            <div class="text-center mb-4">
-                <div class="logo d-inline-flex align-items-center justify-content-center gap-2 mb-2">
-                    <span class="logo-icon-wrapper">
-                        <i class="bi bi-search"></i>
-                    </span>
-                    <span class="logo-text">Find<span class="logo-accent">Log</span></span>
-                </div>
-                <h1 class="login-title">Esqueceu a senha?</h1>
-                <p class="subtitle mb-0">
-                    Informe seu e-mail cadastrado ou CPF para receber uma nova senha provisória
-                </p>
-            </div>
-
-            <!-- FEEDBACK DE MENSAGENS E ERROS GLOBAIS -->
-            {% if messages %}
-                <div class="mb-3">
-                    {% for message in messages %}
-                        <div class="alert alert-{% if message.tags == 'error' %}danger{% else %}{{ message.tags }}{% endif %} alert-dismissible fade show small" role="alert">
-                            {{ message }}
-                            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-                        </div>
-                    {% endfor %}
-                </div>
-            {% endif %}
-
-            {% if form.non_field_errors %}
-                <div class="alert alert-danger alert-dismissible fade show small mb-3" role="alert">
-                    {% for erro in form.non_field_errors %}
-                        <div>{{ erro }}</div>
-                    {% endfor %}
-                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-                </div>
-            {% endif %}
-
-            <!-- FORMULÁRIO DE RECUPERAÇÃO -->
-            <form method="POST" action="{% url 'recuperar_senha' %}" novalidate>
-                {% csrf_token %}
-                
-                <!-- Campo E-mail ou CPF -->
-                <div class="mb-4">
-                    <label for="id_identificador" class="form-label form-label-custom">
-                        E-mail ou CPF
-                    </label>
-                    <div class="input-group">
-                        <span class="input-group-text input-group-text-custom">
-                            <i class="bi bi-person-vcard"></i>
-                        </span>
-                        <input id="id_identificador" type="text" name="identificador" 
-                               class="form-control form-control-custom {% if form.identificador.errors %}is-invalid{% endif %}" 
-                               placeholder="seu@email.com ou 000.000.000-00" 
-                               value="{{ form.identificador.value|default:'' }}"
-                               autocomplete="username" required>
-                    </div>
-                    {% for erro in form.identificador.errors %}
-                        <div class="text-danger small mt-1">{{ erro }}</div>
-                    {% endfor %}
-                </div>
-
-                <!-- Botão de Envio -->
-                <button type="submit" class="btn btn-login w-100 mb-3">
-                    <i class="bi bi-send-fill me-2"></i>
-                    Enviar Senha Provisória
-                </button>
-
-                <!-- Voltar ao Login -->
-                <div class="text-center">
-                    <a href="{% url 'login' %}" class="forgot d-inline-flex align-items-center justify-content-center">
-                        <i class="bi bi-arrow-left me-1"></i>
-                        Voltar para o Login
-                    </a>
-                </div>
-
-            </form>
-        </div>
-
-        <!-- RODAPÉ -->
-        <footer class="login-footer text-center">
-            <p class="mb-1">© 2026 <strong>FindLog</strong> — Todos os direitos reservados.</p>
-            <p class="footer-subtext mb-0">
-                Projeto desenvolvido pela
-                <a href="https://primeiraclasse.dev.br"
-                target="_blank"
-                rel="noopener noreferrer"
-                class="text-decoration-none fw-semibold">
-                    Equipe Primeira Classe de Desenvolvimento
-                </a>
-            </p>
-        </footer>
-
-    </main>
-
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-</body>
-</html>
+<p class="auth-note">
+  <i class="bi bi-shield-lock" aria-hidden="true"></i>
+  A senha provisória expira em poucos minutos. Altere-a assim que entrar.
+</p>
+{% endblock %}

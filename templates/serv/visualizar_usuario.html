@@ -1,412 +1,138 @@
 {% extends "serv/base.html" %}
-{% load static %}
+{% comment %}
+  Perfil de um membro da unidade (visão do servidor): dados cadastrais,
+  últimas reivindicações, itens registrados e ativação/desativação.
+{% endcomment %}
 
 {% block title %}{{ perfil.nome|default:perfil.username }} | {{ instituicao.nome }}{% endblock %}
-
-{% block extra_head %}
-<link rel="stylesheet" href="{% static 'css/salas.css' %}">
-{% endblock %}
+{% block page_id %}serv-usuario{% endblock %}
 
 {% block content %}
-<div class="container-fluid px-0">
+<header class="fl-page-header">
+  <div class="entity-head">
+    <span class="entity-icon is-round profile-avatar">
+      {% if perfil.foto %}<img src="{{ perfil.foto.url }}" alt="">{% else %}{{ perfil.nome|default:perfil.username|slice:":1"|upper }}{% endif %}
+    </span>
+    <div class="min-w-0">
+      <ol class="fl-breadcrumb mb-1">
+        <li><a href="{% url 'servidor_usuarios_instituicao' %}">Usuários</a></li>
+        <li aria-current="page">@{{ perfil.username }}</li>
+      </ol>
+      <h1 class="fl-page-title d-flex flex-wrap align-items-center gap-2">
+        {{ perfil.nome|default:perfil.username }}
+        <span class="status-badge {% if perfil.tipo == 3 %}status-encontrado{% else %}status-outro{% endif %}">{% if perfil.tipo == 3 %}Servidor{% else %}Usuário{% endif %}</span>
+        {% include "partials/_status_ativo.html" with ativo=perfil.ativo rotulo_inativo="Pendente / inativo" %}
+      </h1>
+      <p class="fl-page-subtitle">@{{ perfil.username }} · {{ instituicao.nome }}</p>
+    </div>
+  </div>
+</header>
 
-    <!-- ====================================================================
-         1. HERO CARD DO PERFIL
-         ==================================================================== -->
-    <section class="dash-hero-card mb-4">
-        <div class="row align-items-center g-3">
-            <div class="col-12 col-lg-8">
-                <div class="d-flex align-items-center gap-3">
-                    {% if perfil.foto %}
-                        <img src="{{ perfil.foto.url }}" alt="{{ perfil.nome|default:perfil.username }}"
-                             class="rounded-circle border border-2 border-white object-fit-cover" style="width: 64px; height: 64px;">
-                    {% else %}
-                        <div class="dash-hero-icon d-none d-sm-grid">
-                            <i class="bi bi-person-fill"></i>
-                        </div>
-                    {% endif %}
-                    <div>
-                        <div class="d-flex align-items-center gap-2 flex-wrap mb-1">
-                            {% if perfil.tipo == 3 %}
-                                <span class="sala-badge bg-success-subtle text-success">
-                                    <i class="bi bi-person-badge"></i> Servidor
-                                </span>
-                            {% else %}
-                                <span class="sala-badge bg-primary-subtle text-primary">
-                                    <i class="bi bi-person"></i> Usuário
-                                </span>
-                            {% endif %}
-
-                            {% if perfil.ativo %}
-                                <span class="sala-badge sala-badge-active">
-                                    <i class="bi bi-check-circle-fill"></i> Ativo
-                                </span>
-                            {% else %}
-                                <span class="sala-badge sala-badge-inactive">
-                                    <i class="bi bi-hourglass-split"></i> Pendente / Inativo
-                                </span>
-                            {% endif %}
-                        </div>
-                        <h1 class="dash-hero-title mb-1">{{ perfil.nome|default:perfil.username }}</h1>
-                        <p class="dash-hero-subtitle mb-0">
-                            @{{ perfil.username }} &bull; {{ instituicao.nome }}
-                        </p>
-                    </div>
-                </div>
-            </div>
-
-            <div class="col-12 col-lg-4 text-start text-lg-end">
-                <div class="d-flex flex-wrap gap-2 justify-content-lg-end">
-                    <a href="{% url 'servidor_usuarios_instituicao' %}" class="dash-btn-hero btn-secondary-custom flex-fill flex-sm-grow-0">
-                        <i class="bi bi-arrow-left"></i> Voltar à Lista
-                    </a>
-                </div>
-            </div>
-        </div>
+<div class="split">
+  <div class="fl-stack min-w-0">
+    <section class="fl-card" aria-labelledby="dadosMembroTitulo">
+      <header class="fl-card-header">
+        <h2 class="fl-card-title" id="dadosMembroTitulo"><i class="bi bi-card-list me-2" aria-hidden="true"></i>Dados cadastrais</h2>
+        <span class="font-mono small text-subtle">ID {{ perfil.pk }}</span>
+      </header>
+      <div class="fl-card-body">
+        <dl class="detail-list">
+          <div><dt>Nome completo</dt><dd>{{ perfil.nome|default:"Não informado" }}</dd></div>
+          <div><dt>Usuário</dt><dd>@{{ perfil.username }}</dd></div>
+          <div><dt>E-mail</dt><dd class="text-break">{{ perfil.email|default:"Não informado" }}</dd></div>
+          <div><dt>Telefone</dt><dd>{{ perfil.telefone_formatado|default:"Não informado" }}</dd></div>
+          <div><dt>CPF</dt><dd class="font-mono">{{ perfil.cpf_formatado|default:"Não informado" }}</dd></div>
+          <div><dt>Nascimento</dt><dd>{% if perfil.data_nascimento %}{{ perfil.data_nascimento|date:"d/m/Y" }}{% if perfil.idade is not None %} <span class="small text-subtle">({{ perfil.idade }} anos)</span>{% endif %}{% else %}<span class="text-subtle">Não informada</span>{% endif %}</dd></div>
+          <div><dt>Matrícula</dt><dd>{{ perfil.codigo|default:"Não informada" }}</dd></div>
+          <div><dt>Sala / setor</dt><dd>{% if perfil.sala %}{{ perfil.sala.nome }} <span class="small text-subtle">({{ perfil.sala.predio }} · {{ perfil.sala.andar }})</span>{% else %}<span class="text-subtle">Não vinculada</span>{% endif %}</dd></div>
+          <div><dt>Membro desde</dt><dd>{{ perfil.criado_em|date:"d/m/Y" }}</dd></div>
+        </dl>
+      </div>
     </section>
 
-    <!-- ====================================================================
-         2. MENSAGENS FLASH
-         ==================================================================== -->
-    {% if messages %}
-        <div class="mb-3">
-            {% for message in messages %}
-                <div class="alert alert-{% if message.tags == 'error' %}danger{% else %}{{ message.tags }}{% endif %} alert-dismissible fade show shadow-sm" role="alert">
-                    <div class="d-flex align-items-center gap-2">
-                        <i class="bi bi-info-circle-fill"></i>
-                        <span>{{ message }}</span>
-                    </div>
-                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-                </div>
-            {% endfor %}
+    <section class="fl-card" aria-labelledby="reivMembroTitulo">
+      <header class="fl-card-header">
+        <h2 class="fl-card-title" id="reivMembroTitulo"><i class="bi bi-person-raised-hand me-2" aria-hidden="true"></i>Últimas reivindicações</h2>
+        <span class="status-badge status-outro has-icon">{{ reivindicacoes|length }}</span>
+      </header>
+      {% if reivindicacoes %}
+        <div class="fl-table-wrap">
+          <table class="fl-table fl-table-stack">
+            <thead><tr><th scope="col">Protocolo</th><th scope="col">Item</th><th scope="col">Data</th><th scope="col">Status</th><th scope="col" class="text-end">Ação</th></tr></thead>
+            <tbody>
+              {% for reiv in reivindicacoes %}
+                <tr>
+                  <td class="col-primary font-mono" data-label="Protocolo">#{{ reiv.protocolo }}</td>
+                  <td data-label="Item"><a href="{% url 'servidor_detalhes_item' reiv.item.uuid %}">{{ reiv.item.nome|default:reiv.item.codigo }}</a></td>
+                  <td data-label="Data" class="text-nowrap">{{ reiv.data|date:"d/m/Y H:i" }}</td>
+                  <td data-label="Status">{% include "partials/_status_reivindicacao.html" with reiv=reiv %}</td>
+                  <td class="col-actions" data-label="Ação"><div class="fl-row-actions"><a href="{% url 'servidor_detalhar_reivindicacao' reiv.protocolo %}" class="btn btn-secondary-custom btn-sm">Analisar</a></div></td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
         </div>
-    {% endif %}
+      {% else %}
+        {% include "partials/_empty.html" with icon="bi-inbox" title="Nenhuma reivindicação" text="Este perfil não registrou reivindicações nesta unidade." %}
+      {% endif %}
+    </section>
 
-    <div class="row g-4">
-        <!-- ================================================================
-             3. COLUNA ESQUERDA: DADOS CADASTRAIS E HISTÓRICO
-             ================================================================ -->
-        <div class="col-12 col-lg-8">
-            <div class="sala-feed-card p-4">
-                <div class="d-flex justify-content-between align-items-center border-bottom pb-3 mb-4">
-                    <h2 class="h5 fw-bold text-dark mb-0">
-                        <i class="bi bi-card-list me-2 text-primary"></i>Dados Cadastrais
-                    </h2>
-                    <span class="text-muted small font-monospace">ID: {{ perfil.pk }}</span>
-                </div>
-
-                <div class="row g-4">
-                    <div class="col-12 col-md-6">
-                        <span class="text-uppercase text-muted fw-bold d-block mb-1" style="font-size: 0.75rem; letter-spacing: 0.5px;">Nome Completo</span>
-                        <p class="fw-semibold text-dark mb-0">{{ perfil.nome|default:"Não informado" }}</p>
-                    </div>
-
-                    <div class="col-12 col-md-6">
-                        <span class="text-uppercase text-muted fw-bold d-block mb-1" style="font-size: 0.75rem; letter-spacing: 0.5px;">Nome de Usuário</span>
-                        <p class="text-dark mb-0">@{{ perfil.username }}</p>
-                    </div>
-
-                    <div class="col-12 col-md-6">
-                        <span class="text-uppercase text-muted fw-bold d-block mb-1" style="font-size: 0.75rem; letter-spacing: 0.5px;">E-mail</span>
-                        <p class="text-dark mb-0 text-break">{{ perfil.email|default:"Não informado" }}</p>
-                    </div>
-
-                    <div class="col-12 col-md-6">
-                        <span class="text-uppercase text-muted fw-bold d-block mb-1" style="font-size: 0.75rem; letter-spacing: 0.5px;">Telefone</span>
-                        <p class="text-dark mb-0">{{ perfil.telefone_formatado|default:"Não informado" }}</p>
-                    </div>
-
-                    <div class="col-12 col-md-6">
-                        <span class="text-uppercase text-muted fw-bold d-block mb-1" style="font-size: 0.75rem; letter-spacing: 0.5px;">CPF</span>
-                        <p class="text-dark font-monospace mb-0">{{ perfil.cpf_formatado|default:"Não informado" }}</p>
-                    </div>
-
-                    <div class="col-12 col-md-6">
-                        <span class="text-uppercase text-muted fw-bold d-block mb-1" style="font-size: 0.75rem; letter-spacing: 0.5px;">Data de Nascimento</span>
-                        <p class="text-dark mb-0">
-                            {% if perfil.data_nascimento %}
-                                {{ perfil.data_nascimento|date:"d/m/Y" }}
-                                {% if perfil.idade is not None %}<small class="text-muted">({{ perfil.idade }} anos)</small>{% endif %}
-                            {% else %}
-                                <span class="text-muted small">Não informada</span>
-                            {% endif %}
-                        </p>
-                    </div>
-
-                    <div class="col-12 col-md-6">
-                        <span class="text-uppercase text-muted fw-bold d-block mb-1" style="font-size: 0.75rem; letter-spacing: 0.5px;">Matrícula / Código</span>
-                        <p class="text-dark mb-0">{{ perfil.codigo|default:"Não informada" }}</p>
-                    </div>
-
-                    <div class="col-12 col-md-6">
-                        <span class="text-uppercase text-muted fw-bold d-block mb-1" style="font-size: 0.75rem; letter-spacing: 0.5px;">Sala / Setor</span>
-                        <p class="text-dark mb-0">
-                            {% if perfil.sala %}
-                                {{ perfil.sala.nome }}
-                                <small class="d-block text-muted">{{ perfil.sala.predio }} &bull; {{ perfil.sala.andar }}</small>
-                            {% else %}
-                                <span class="text-muted small">Não vinculada</span>
-                            {% endif %}
-                        </p>
-                    </div>
-
-                    <div class="col-12 col-md-6">
-                        <span class="text-uppercase text-muted fw-bold d-block mb-1" style="font-size: 0.75rem; letter-spacing: 0.5px;">Vínculo desde</span>
-                        <p class="text-dark mb-0">{{ perfil.criado_em|date:"d/m/Y" }}</p>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Reivindicações do perfil -->
-            <div class="sala-feed-card p-4 mt-4">
-                <div class="d-flex justify-content-between align-items-center border-bottom pb-3 mb-3">
-                    <h2 class="h6 fw-bold text-dark mb-0">
-                        <i class="bi bi-person-raised-hand me-2 text-primary"></i>Últimas Reivindicações
-                    </h2>
-                    <span class="badge bg-primary-subtle text-primary border border-primary-subtle">{{ reivindicacoes|length }}</span>
-                </div>
-
-                <div class="table-responsive">
-                    <table class="table sala-table align-middle mb-0">
-                        <thead>
-                            <tr>
-                                <th class="ps-3">Protocolo</th>
-                                <th>Item</th>
-                                <th>Data</th>
-                                <th>Status</th>
-                                <th class="pe-3 text-end">Ação</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {% for reiv in reivindicacoes %}
-                                <tr>
-                                    <td class="ps-3"><strong class="font-monospace text-dark">#{{ reiv.protocolo }}</strong></td>
-                                    <td>
-                                        <a href="{% url 'servidor_detalhes_item' reiv.item.uuid %}" class="text-decoration-none text-dark">
-                                            {{ reiv.item.nome|default:reiv.item.codigo }}
-                                        </a>
-                                    </td>
-                                    <td><span class="small text-secondary-custom">{{ reiv.data|date:"d/m/Y H:i" }}</span></td>
-                                    <td>
-                                        {% if reiv.status == 1 %}
-                                            <span class="badge bg-warning text-dark">Pendente</span>
-                                        {% elif reiv.status == 2 %}
-                                            <span class="badge bg-info text-dark">Em Análise</span>
-                                        {% elif reiv.status == 3 %}
-                                            <span class="badge bg-success">Aprovada</span>
-                                        {% elif reiv.status == 4 %}
-                                            <span class="badge bg-danger">Rejeitada</span>
-                                        {% elif reiv.status == 5 %}
-                                            <span class="badge bg-secondary">Concluída</span>
-                                        {% else %}
-                                            <span class="badge bg-light text-dark border">{{ reiv.get_status_display }}</span>
-                                        {% endif %}
-                                    </td>
-                                    <td class="pe-3 text-end">
-                                        <a href="{% url 'servidor_detalhar_reivindicacao' reiv.protocolo %}" class="sala-action-icon sala-action-icon-view" title="Analisar reivindicação" aria-label="Analisar reivindicação #{{ reiv.protocolo }}">
-                                            <i class="bi bi-eye"></i>
-                                        </a>
-                                    </td>
-                                </tr>
-                            {% empty %}
-                                <tr>
-                                    <td colspan="5" class="text-center py-4">
-                                        <i class="bi bi-inbox fs-3 d-block mb-2 text-secondary opacity-50"></i>
-                                        <p class="mb-0 text-secondary-custom small">Nenhuma reivindicação registrada por este perfil nesta unidade.</p>
-                                    </td>
-                                </tr>
-                            {% endfor %}
-                        </tbody>
-                    </table>
-                </div>
-            </div>
-
-            <!-- Itens registrados pelo perfil -->
-            <div class="sala-feed-card p-4 mt-4">
-                <div class="d-flex justify-content-between align-items-center border-bottom pb-3 mb-3">
-                    <h2 class="h6 fw-bold text-dark mb-0">
-                        <i class="bi bi-box-seam me-2 text-primary"></i>Itens Registrados
-                    </h2>
-                    <span class="badge bg-primary-subtle text-primary border border-primary-subtle">{{ itens_registrados|length }}</span>
-                </div>
-
-                <div class="table-responsive">
-                    <table class="table sala-table align-middle mb-0">
-                        <thead>
-                            <tr>
-                                <th class="ps-3">Item</th>
-                                <th>Categoria</th>
-                                <th>Registro</th>
-                                <th>Status</th>
-                                <th class="pe-3 text-end">Ação</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {% for item in itens_registrados %}
-                                <tr>
-                                    <td class="ps-3">
-                                        <a href="{% url 'servidor_detalhes_item' item.uuid %}" class="fw-semibold text-dark text-decoration-none">
-                                            {{ item.nome|default:"Item sem nome" }}
-                                        </a>
-                                        <span class="sala-badge-code d-block mt-1">{{ item.codigo|default:"—" }}</span>
-                                    </td>
-                                    <td><span class="small text-dark">{{ item.categoria.nome|default:"Sem categoria" }}</span></td>
-                                    <td><span class="small text-secondary-custom">{{ item.data_registro|date:"d/m/Y H:i" }}</span></td>
-                                    <td>
-                                        {% if item.status == 1 %}
-                                            <span class="badge bg-danger">Perdido</span>
-                                        {% elif item.status == 2 %}
-                                            <span class="badge bg-warning text-dark">Encontrado</span>
-                                        {% elif item.status == 3 %}
-                                            <span class="badge bg-success">Devolvido</span>
-                                        {% else %}
-                                            <span class="badge bg-secondary">Outro</span>
-                                        {% endif %}
-                                    </td>
-                                    <td class="pe-3 text-end">
-                                        <a href="{% url 'servidor_detalhes_item' item.uuid %}" class="sala-action-icon sala-action-icon-view" title="Visualizar item" aria-label="Visualizar item {{ item.nome }}">
-                                            <i class="bi bi-eye"></i>
-                                        </a>
-                                    </td>
-                                </tr>
-                            {% empty %}
-                                <tr>
-                                    <td colspan="5" class="text-center py-4">
-                                        <i class="bi bi-inbox fs-3 d-block mb-2 text-secondary opacity-50"></i>
-                                        <p class="mb-0 text-secondary-custom small">Nenhum item registrado por este perfil nesta unidade.</p>
-                                    </td>
-                                </tr>
-                            {% endfor %}
-                        </tbody>
-                    </table>
-                </div>
-            </div>
+    <section class="fl-card" aria-labelledby="itensMembroTitulo">
+      <header class="fl-card-header">
+        <h2 class="fl-card-title" id="itensMembroTitulo"><i class="bi bi-box-seam me-2" aria-hidden="true"></i>Itens registrados</h2>
+        <span class="status-badge status-outro has-icon">{{ itens_registrados|length }}</span>
+      </header>
+      {% if itens_registrados %}
+        <div class="fl-table-wrap">
+          <table class="fl-table fl-table-stack">
+            <thead><tr><th scope="col">Item</th><th scope="col">Categoria</th><th scope="col">Registro</th><th scope="col">Status</th><th scope="col" class="text-end">Ação</th></tr></thead>
+            <tbody>
+              {% for item in itens_registrados %}
+                <tr>
+                  <td class="col-primary" data-label="Item"><a href="{% url 'servidor_detalhes_item' item.uuid %}" class="fw-semibold">{{ item.nome|default:"Item sem nome" }}</a><span class="d-block font-mono small text-subtle">{{ item.codigo|default:"—" }}</span></td>
+                  <td data-label="Categoria">{{ item.categoria.nome|default:"Sem categoria" }}</td>
+                  <td data-label="Registro" class="text-nowrap">{{ item.data_registro|date:"d/m/Y H:i" }}</td>
+                  <td data-label="Status">{% include "partials/_status_item.html" with item=item %}</td>
+                  <td class="col-actions" data-label="Ação"><div class="fl-row-actions"><a href="{% url 'servidor_detalhes_item' item.uuid %}" class="btn btn-ghost btn-icon" aria-label="Ver item {{ item.nome }}"><i class="bi bi-eye" aria-hidden="true"></i></a></div></td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
         </div>
+      {% else %}
+        {% include "partials/_empty.html" with icon="bi-inbox" title="Nenhum item registrado" text="Este perfil não registrou itens nesta unidade." %}
+      {% endif %}
+      <p class="small text-subtle px-4 pb-3 mb-0">Exibindo os 10 registros mais recentes de cada lista.</p>
+    </section>
+  </div>
 
-        <!-- ================================================================
-             4. COLUNA DIREITA: AÇÕES E CONTATO
-             ================================================================ -->
-        <div class="col-12 col-lg-4">
-            <div class="sala-feed-card p-4">
-                <h2 class="h6 fw-bold text-dark border-bottom pb-3 mb-3">
-                    <i class="bi bi-sliders me-2 text-primary"></i>Gerenciar Vínculo
-                </h2>
-
-                <div class="d-grid gap-2">
-                    <a href="mailto:{{ perfil.email }}" class="btn btn-outline-primary d-flex align-items-center justify-content-center gap-2 py-2 {% if not perfil.email %}disabled{% endif %}">
-                        <i class="bi bi-envelope-fill"></i>
-                        <span>Enviar E-mail</span>
-                    </a>
-
-                    {% if perfil.telefone %}
-                        <a href="https://wa.me/55{{ perfil.telefone }}" target="_blank" rel="noopener noreferrer"
-                           class="btn btn-outline-success d-flex align-items-center justify-content-center gap-2 py-2">
-                            <i class="bi bi-whatsapp"></i>
-                            <span>WhatsApp</span>
-                        </a>
-                    {% endif %}
-
-                    {% if perfil.pk != request.user.pk %}
-                        <hr class="my-2 opacity-25">
-                        {% if perfil.ativo %}
-                            <button type="button"
-                                    class="btn btn-outline-danger w-100 d-flex align-items-center justify-content-center gap-2 py-2"
-                                    data-bs-toggle="modal"
-                                    data-bs-target="#modalStatusUsuario"
-                                    data-action="desativar"
-                                    data-url="{% url 'servidor_desativar_usuario' perfil.username %}"
-                                    data-usuario-nome="{{ perfil.nome|default:perfil.username }}"
-                                    data-usuario-info="@{{ perfil.username }} • {{ perfil.get_tipo_display }}">
-                                <i class="bi bi-slash-circle"></i>
-                                <span>Desativar Acesso</span>
-                            </button>
-                        {% else %}
-                            <button type="button"
-                                    class="btn btn-outline-success w-100 d-flex align-items-center justify-content-center gap-2 py-2"
-                                    data-bs-toggle="modal"
-                                    data-bs-target="#modalStatusUsuario"
-                                    data-action="ativar"
-                                    data-url="{% url 'servidor_ativar_usuario' perfil.username %}"
-                                    data-usuario-nome="{{ perfil.nome|default:perfil.username }}"
-                                    data-usuario-info="@{{ perfil.username }} • {{ perfil.get_tipo_display }}">
-                                <i class="bi bi-check-circle"></i>
-                                <span>Aprovar / Ativar Acesso</span>
-                            </button>
-                        {% endif %}
-                    {% else %}
-                        <div class="alert alert-info border-0 small mb-0">
-                            <i class="bi bi-info-circle me-1"></i> Este é o seu próprio perfil. O status da sua conta não pode ser alterado por aqui.
-                        </div>
-                    {% endif %}
-                </div>
-            </div>
-
-            <div class="sala-feed-card p-4 mt-4">
-                <h2 class="h6 fw-bold text-dark border-bottom pb-3 mb-3">
-                    <i class="bi bi-graph-up me-2 text-primary"></i>Resumo de Atividade
-                </h2>
-
-                <div class="d-flex justify-content-between align-items-center py-2 border-bottom">
-                    <span class="small text-secondary-custom">Reivindicações registradas</span>
-                    <strong class="text-dark">{{ reivindicacoes|length }}</strong>
-                </div>
-                <div class="d-flex justify-content-between align-items-center py-2">
-                    <span class="small text-secondary-custom">Itens registrados</span>
-                    <strong class="text-dark">{{ itens_registrados|length }}</strong>
-                </div>
-                <p class="text-muted small mb-0 mt-2">
-                    Exibindo os 10 registros mais recentes de cada categoria.
-                </p>
-            </div>
-        </div>
-    </div>
-
+  <aside class="split-aside">
+    <section class="fl-card" aria-labelledby="vinculoTitulo">
+      <header class="fl-card-header"><h2 class="fl-card-title fs-6" id="vinculoTitulo">Contato e vínculo</h2></header>
+      <div class="fl-card-body d-grid gap-2">
+        {% if perfil.email %}<a href="mailto:{{ perfil.email }}" class="btn btn-secondary-custom"><i class="bi bi-envelope" aria-hidden="true"></i> Enviar e-mail</a>{% endif %}
+        {% if perfil.telefone %}<a href="https://wa.me/55{{ perfil.telefone }}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary-custom"><i class="bi bi-whatsapp" aria-hidden="true"></i> WhatsApp</a>{% endif %}
+        {% if perfil.pk != request.user.pk %}
+          {% if perfil.ativo %}
+            <button type="button" class="btn btn-danger-custom" data-bs-toggle="modal" data-bs-target="#modalStatusUsuario"
+                    data-action="desativar" data-url="{% url 'servidor_desativar_usuario' perfil.username %}"
+                    data-usuario-nome="{{ perfil.nome|default:perfil.username }}" data-usuario-info="@{{ perfil.username }} • {{ perfil.get_tipo_display }}">
+              <i class="bi bi-slash-circle" aria-hidden="true"></i> Desativar acesso
+            </button>
+          {% else %}
+            <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#modalStatusUsuario"
+                    data-action="ativar" data-url="{% url 'servidor_ativar_usuario' perfil.username %}"
+                    data-usuario-nome="{{ perfil.nome|default:perfil.username }}" data-usuario-info="@{{ perfil.username }} • {{ perfil.get_tipo_display }}">
+              <i class="bi bi-check-circle" aria-hidden="true"></i> Aprovar / ativar acesso
+            </button>
+          {% endif %}
+        {% else %}
+          <p class="small text-subtle mb-0"><i class="bi bi-info-circle" aria-hidden="true"></i> Este é o seu próprio perfil; o status da conta não pode ser alterado aqui.</p>
+        {% endif %}
+      </div>
+    </section>
+  </aside>
 </div>
 
-<!-- ========================================================================
-     MODAL: ATIVAR / DESATIVAR ACESSO DE USUÁRIO (POST COM CSRF)
-     ======================================================================== -->
-<div class="modal fade" id="modalStatusUsuario" tabindex="-1" aria-labelledby="modalStatusUsuarioLabel" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content custom-modal-content border-0 shadow">
-            <div class="modal-header border-bottom-0 pb-0">
-                <h5 class="modal-title fw-bold d-flex align-items-center gap-2" id="modalStatusUsuarioLabel">
-                    <i id="modalStatusUsuarioIcon" class="bi bi-slash-circle fs-5"></i>
-                    <span id="modalStatusUsuarioTitulo">Alterar Status de Acesso</span>
-                </h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
-            </div>
-
-            <div class="modal-body py-4">
-                <p class="text-secondary mb-3" id="modalStatusUsuarioDescricao">
-                    Confirme a alteração de acesso deste membro na instituição:
-                </p>
-
-                <div class="p-3 rounded-3 bg-light border">
-                    <strong class="d-block text-dark fs-6" id="modalStatusUsuarioNome">Membro</strong>
-                    <small class="text-muted" id="modalStatusUsuarioInfo">@username</small>
-                </div>
-
-                <div class="alert alert-light border small text-secondary mt-3 mb-0" id="modalStatusUsuarioAviso">
-                    <i class="bi bi-info-circle me-1"></i> Perfis inativos ficam impedidos de acessar o sistema até nova aprovação.
-                </div>
-            </div>
-
-            <div class="modal-footer border-top-0 pt-0">
-                <button type="button" class="btn btn-secondary-custom" data-bs-dismiss="modal">Cancelar</button>
-                <form method="POST" action="" id="formStatusUsuario" class="m-0">
-                    {% csrf_token %}
-                    <input type="hidden" name="next" value="{{ request.path }}">
-                    <button type="submit" id="btnConfirmarStatusUsuario" class="btn btn-warning">
-                        <i class="bi bi-check-lg me-1"></i> Confirmar
-                    </button>
-                </form>
-            </div>
-        </div>
-    </div>
-</div>
-{% endblock %}
-
-{% block extra_scripts %}
-<script src="{% static 'js/modal_status_usuario.js' %}"></script>
+{% include "partials/_modal_status_usuario.html" with next=request.path %}
 {% endblock %}

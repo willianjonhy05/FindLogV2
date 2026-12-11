@@ -1,279 +1,135 @@
 {% extends "usuario/base.html" %}
-{% load static %}
+{% comment %}
+  Edição de perfil do usuário (multipart). Campos enviados:
+  foto · foto-clear · nome · data_nascimento · telefone
+  Prévia da foto, máscara de telefone/CPF e carregamento no envio: app.js.
+{% endcomment %}
 
-{% block title %}Editar Perfil{% endblock %}
-
-{% block css %}
-  <link rel="stylesheet" href="{% static 'css/usuario_editar_perfil.css' %}">
-{% endblock %}
+{% block title %}Editar perfil{% endblock %}
+{% block page_id %}editar-perfil{% endblock %}
 
 {% block conteudo %}
-  {% with nome_inicial=form.nome.value|default:usuario.nome|default:usuario.username|default:"U"|slice:":1" %}
-  <div class="usr-edt-page">
-
-    <!-- Navegação de retorno -->
-    <div class="usr-edt-topbar">
-      <a href="{% url 'usuario_meu_perfil' %}" class="usr-edt-back">
-        <i class="bi bi-arrow-left" aria-hidden="true"></i>
-        <span>Voltar para Meu Perfil</span>
-      </a>
+{% with nome_inicial=form.nome.value|default:usuario.nome|default:usuario.username|default:"U"|slice:":1" %}
+<div class="fl-narrow">
+  <header class="fl-page-header">
+    <div>
+      <ol class="fl-breadcrumb">
+        <li><a href="{% url 'usuario_meu_perfil' %}">Meu perfil</a></li>
+        <li aria-current="page">Editar</li>
+      </ol>
+      <h1 class="fl-page-title">Editar perfil</h1>
+      <p class="fl-page-subtitle">Atualize seus dados pessoais e sua foto{% if instituicao_nome %} na unidade <strong>{{ instituicao_nome }}</strong>{% endif %}.</p>
     </div>
+  </header>
 
-    <!-- Card principal -->
-    <section class="usr-edt-card" aria-labelledby="edtCardTitle">
-      <header class="usr-edt-header">
-        <div class="usr-edt-header-icon" aria-hidden="true">
-          <i class="bi bi-person-gear"></i>
-        </div>
-        <div class="usr-edt-header-text">
-          <h1 class="usr-edt-title" id="edtCardTitle">Editar informações do perfil</h1>
-          <p class="usr-edt-subtitle">
-            Atualize seus dados pessoais e foto de perfil
-            {% if instituicao_nome %}na unidade <strong>{{ instituicao_nome }}</strong>{% endif %}.
-          </p>
-        </div>
-      </header>
+  <form method="post" enctype="multipart/form-data" novalidate id="edtProfileForm" class="fl-card fl-card-body">
+    {% csrf_token %}
 
-      <div class="usr-edt-body">
-        <form method="post"
-              enctype="multipart/form-data"
-              novalidate
-              class="usr-edt-form"
-              id="edtProfileForm">
-          {% csrf_token %}
+    {% if form.non_field_errors %}
+      <div class="alert alert-danger" role="alert">{{ form.non_field_errors }}</div>
+    {% endif %}
 
-          {% if form.non_field_errors %}
-            <div class="usr-edt-alert" role="alert">
-              <i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i>
-              <div class="usr-edt-alert-content">
-                {{ form.non_field_errors }}
-              </div>
+    {# ---------- Foto ---------- #}
+    <section class="fl-form-section">
+      <h2 class="fl-form-section-title">Foto de perfil</h2>
+      <div class="avatar-edit">
+        <span class="entity-icon is-round avatar-edit-preview">
+          <img id="edtAvatarPreview" src="{% if usuario.foto %}{{ usuario.foto.url }}{% endif %}" alt="Pré-visualização da foto de perfil"
+               class="{% if not usuario.foto %}d-none{% endif %}">
+          <span id="edtAvatarFallback" class="{% if usuario.foto %}d-none{% endif %}" aria-hidden="true">{{ nome_inicial }}</span>
+        </span>
+
+        <div class="min-w-0">
+          <div class="fl-cluster">
+            <label for="id_foto" class="btn btn-secondary-custom mb-0">
+              <i class="bi bi-camera" aria-hidden="true"></i> Escolher imagem
+            </label>
+            <input type="file" name="foto" id="id_foto" class="visually-hidden-focusable-input"
+                   accept="image/jpeg,image/png,image/webp"
+                   data-image-preview="#edtAvatarPreview" data-image-fallback="#edtAvatarFallback"
+                   data-image-name="#edtFileName" data-image-error="#edtPhotoClientError"
+                   {% if form.foto.errors %}aria-invalid="true" aria-describedby="fotoServerErrors"{% endif %}>
+            <span class="small text-subtle d-none fl-truncate" id="edtFileName"></span>
+          </div>
+          <p class="form-text mb-0 mt-2">JPG, PNG ou WEBP.</p>
+
+          {% if usuario.foto %}
+            <div class="form-check mt-2">
+              <input type="checkbox" name="foto-clear" id="foto-clear_id" class="form-check-input" data-image-clear="#id_foto">
+              <label for="foto-clear_id" class="form-check-label small">Remover foto atual</label>
             </div>
           {% endif %}
 
-          <!-- ============================================================
-               FOTO DE PERFIL
-               ============================================================ -->
-          <div class="usr-edt-avatar-box{% if form.foto.errors %} usr-edt-has-error{% endif %}">
-            <div class="usr-edt-avatar">
-              <img id="edtAvatarPreview"
-                   src="{% if usuario.foto %}{{ usuario.foto.url }}{% endif %}"
-                   data-original-src="{% if usuario.foto %}{{ usuario.foto.url }}{% endif %}"
-                   alt="Pré-visualização da foto de perfil"
-                   class="usr-edt-avatar-img{% if not usuario.foto %} usr-edt-hidden{% endif %}">
-              <span id="edtAvatarFallback"
-                    class="usr-edt-avatar-fallback{% if usuario.foto %} usr-edt-hidden{% endif %}"
-                    aria-hidden="true">{{ nome_inicial }}</span>
-            </div>
-
-            <div class="usr-edt-avatar-controls">
-              <span class="usr-edt-avatar-title">Foto de perfil</span>
-              <p class="usr-edt-avatar-hint">
-                Formatos aceitos: <strong>JPG</strong>, <strong>PNG</strong> ou <strong>WEBP</strong>.
-              </p>
-
-              <div class="usr-edt-avatar-actions">
-                <input type="file"
-                       name="foto"
-                       id="id_foto"
-                       accept="image/jpeg,image/png,image/webp"
-                       class="usr-edt-file-input"
-                       {% if form.foto.errors %}aria-invalid="true" aria-describedby="fotoServerErrors"{% endif %}>
-
-                <label for="id_foto" class="usr-edt-upload-btn">
-                  <i class="bi bi-camera" aria-hidden="true"></i>
-                  <span>Escolher imagem</span>
-                </label>
-
-                <span class="usr-edt-file-name usr-edt-hidden" id="edtFileName"></span>
-              </div>
-
-              {% if usuario.foto %}
-                <div class="usr-edt-clear-option">
-                  <input type="checkbox"
-                         name="foto-clear"
-                         id="foto-clear_id"
-                         class="usr-edt-clear-check">
-                  <label for="foto-clear_id" class="usr-edt-clear-label">
-                    Remover foto atual
-                  </label>
-                </div>
-              {% endif %}
-
-              <div class="usr-edt-errors usr-edt-hidden" id="edtPhotoClientError" role="alert"></div>
-
-              {% if form.foto.errors %}
-                <div class="usr-edt-errors" id="fotoServerErrors" role="alert">
-                  {{ form.foto.errors }}
-                </div>
-              {% endif %}
-            </div>
-          </div>
-
-          <!-- ============================================================
-               CAMPOS EDITÁVEIS
-               ============================================================ -->
-          <div class="row g-3">
-            <!-- Nome completo -->
-            <div class="col-12">
-              <div class="usr-edt-field{% if form.nome.errors %} usr-edt-has-error{% endif %}">
-                <label for="id_nome" class="usr-edt-label">
-                  Nome completo
-                  <span class="usr-edt-required" aria-hidden="true">*</span>
-                </label>
-                <div class="usr-edt-input-group">
-                  <i class="bi bi-person usr-edt-input-icon" aria-hidden="true"></i>
-                  <input type="text"
-                         name="nome"
-                         id="id_nome"
-                         value="{{ form.nome.value|default:'' }}"
-                         maxlength="100"
-                         autocomplete="name"
-                         placeholder="Digite seu nome completo"
-                         class="usr-edt-input"
-                         required
-                         {% if form.nome.errors %}aria-invalid="true" aria-describedby="nomeErrors"{% endif %}>
-                </div>
-                {% if form.nome.errors %}
-                  <div class="usr-edt-errors" id="nomeErrors" role="alert">
-                    {{ form.nome.errors }}
-                  </div>
-                {% endif %}
-              </div>
-            </div>
-
-            <!-- Data de nascimento -->
-            <div class="col-12 col-md-6">
-              <div class="usr-edt-field{% if form.data_nascimento.errors %} usr-edt-has-error{% endif %}">
-                <label for="id_data_nascimento" class="usr-edt-label">
-                  Data de nascimento
-                </label>
-                <div class="usr-edt-input-group">
-                  <i class="bi bi-calendar-event usr-edt-input-icon" aria-hidden="true"></i>
-                  <input type="date"
-                         name="data_nascimento"
-                         id="id_data_nascimento"
-                         value="{{ form.data_nascimento.value|date:'Y-m-d'|default:form.data_nascimento.value|default:'' }}"
-                         autocomplete="bday"
-                         class="usr-edt-input"
-                         {% if form.data_nascimento.errors %}aria-invalid="true" aria-describedby="dataNascimentoErrors"{% endif %}>
-                </div>
-                {% if form.data_nascimento.errors %}
-                  <div class="usr-edt-errors" id="dataNascimentoErrors" role="alert">
-                    {{ form.data_nascimento.errors }}
-                  </div>
-                {% endif %}
-              </div>
-            </div>
-
-            <!-- Telefone -->
-            <div class="col-12 col-md-6">
-              <div class="usr-edt-field{% if form.telefone.errors %} usr-edt-has-error{% endif %}">
-                <label for="id_telefone" class="usr-edt-label">
-                  Telefone
-                </label>
-                <div class="usr-edt-input-group">
-                  <i class="bi bi-telephone usr-edt-input-icon" aria-hidden="true"></i>
-                  <input type="tel"
-                         name="telefone"
-                         id="id_telefone"
-                         value="{{ form.telefone.value|default:'' }}"
-                         maxlength="15"
-                         inputmode="tel"
-                         autocomplete="tel"
-                         placeholder="(00) 00000-0000"
-                         class="usr-edt-input"
-                         {% if form.telefone.errors %}aria-invalid="true" aria-describedby="telefoneErrors"{% endif %}>
-                </div>
-                {% if form.telefone.errors %}
-                  <div class="usr-edt-errors" id="telefoneErrors" role="alert">
-                    {{ form.telefone.errors }}
-                  </div>
-                {% endif %}
-              </div>
-            </div>
-          </div>
-
-          <!-- ============================================================
-               DADOS SOMENTE LEITURA
-               ============================================================ -->
-          <section class="usr-edt-readonly" aria-labelledby="edtReadonlyTitle">
-            <div class="usr-edt-readonly-head">
-              <h2 class="usr-edt-readonly-title" id="edtReadonlyTitle">
-                Dados vinculados à conta — somente leitura
-              </h2>
-              <span class="usr-edt-readonly-badge">
-                <i class="bi bi-lock-fill" aria-hidden="true"></i>
-                Protegido
-              </span>
-            </div>
-
-            <div class="row g-3">
-              <div class="col-12 col-md-7">
-                <div class="usr-edt-field">
-                  <label for="edtEmailDisplay" class="usr-edt-label">E-mail</label>
-                  <div class="usr-edt-input-group usr-edt-readonly-input-group">
-                    <i class="bi bi-envelope usr-edt-input-icon" aria-hidden="true"></i>
-                    <input type="text"
-                           id="edtEmailDisplay"
-                           value="{{ usuario.email|default:'Não informado' }}"
-                           class="usr-edt-input usr-edt-readonly-input"
-                           readonly
-                           disabled>
-                  </div>
-                </div>
-              </div>
-
-              <div class="col-12 col-md-5">
-                <div class="usr-edt-field">
-                  <label for="edtCpfDisplay" class="usr-edt-label">CPF</label>
-                  <div class="usr-edt-input-group usr-edt-readonly-input-group">
-                    <i class="bi bi-person-vcard usr-edt-input-icon" aria-hidden="true"></i>
-                    <input type="text"
-                           id="edtCpfDisplay"
-                           value="{{ usuario.cpf|default:'Não informado' }}"
-                           data-edt-cpf
-                           class="usr-edt-input usr-edt-readonly-input"
-                           readonly
-                           disabled>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <p class="usr-edt-readonly-note">
-              <i class="bi bi-lock-fill" aria-hidden="true"></i>
-              <span>Por segurança, seu CPF e e-mail vinculados não podem ser alterados por esta tela.</span>
-            </p>
-          </section>
-
-          <!-- ============================================================
-               AÇÕES DO FORMULÁRIO
-               ============================================================ -->
-          <div class="usr-edt-actions">
-            <a href="{% url 'usuario_meu_perfil' %}" class="usr-edt-btn usr-edt-btn-cancel">
-              Cancelar
-            </a>
-
-            <button type="submit" class="usr-edt-btn usr-edt-btn-submit" id="edtSubmitBtn">
-              <span class="usr-edt-btn-label">
-                <i class="bi bi-check2-circle" aria-hidden="true"></i>
-                <span>Salvar alterações</span>
-              </span>
-              <span class="usr-edt-btn-loading usr-edt-hidden" aria-hidden="true">
-                <span class="spinner-border spinner-border-sm" role="status"></span>
-                <span>Salvando...</span>
-              </span>
-            </button>
-          </div>
-        </form>
+          <div class="invalid-feedback d-none" id="edtPhotoClientError" role="alert"></div>
+          {% if form.foto.errors %}<div class="invalid-feedback d-block" id="fotoServerErrors">{{ form.foto.errors }}</div>{% endif %}
+        </div>
       </div>
     </section>
 
-  </div>
-  {% endwith %}
-{% endblock %}
+    {# ---------- Dados pessoais ---------- #}
+    <section class="fl-form-section">
+      <h2 class="fl-form-section-title">Dados pessoais</h2>
+      <div class="row g-3">
+        <div class="col-12">
+          <label for="id_nome" class="form-label">Nome completo <span class="text-danger" aria-hidden="true">*</span></label>
+          <div class="fl-input-icon">
+            <i class="bi bi-person" aria-hidden="true"></i>
+            <input type="text" name="nome" id="id_nome" value="{{ form.nome.value|default:'' }}" maxlength="100"
+                   autocomplete="name" placeholder="Digite seu nome completo" required
+                   class="form-control {% if form.nome.errors %}is-invalid{% endif %}"
+                   {% if form.nome.errors %}aria-invalid="true" aria-describedby="nomeErrors"{% endif %}>
+          </div>
+          {% if form.nome.errors %}<div class="invalid-feedback d-block" id="nomeErrors">{{ form.nome.errors }}</div>{% endif %}
+        </div>
 
-{% block js %}
-  <script src="{% static 'js/usuario_editar_perfil.js' %}"></script>
+        <div class="col-md-6">
+          <label for="id_data_nascimento" class="form-label">Data de nascimento</label>
+          <input type="date" name="data_nascimento" id="id_data_nascimento" autocomplete="bday"
+                 value="{{ form.data_nascimento.value|date:'Y-m-d'|default:form.data_nascimento.value|default:'' }}"
+                 class="form-control {% if form.data_nascimento.errors %}is-invalid{% endif %}"
+                 {% if form.data_nascimento.errors %}aria-invalid="true" aria-describedby="dataNascimentoErrors"{% endif %}>
+          {% if form.data_nascimento.errors %}<div class="invalid-feedback d-block" id="dataNascimentoErrors">{{ form.data_nascimento.errors }}</div>{% endif %}
+        </div>
+
+        <div class="col-md-6">
+          <label for="id_telefone" class="form-label">Telefone</label>
+          <div class="fl-input-icon">
+            <i class="bi bi-telephone" aria-hidden="true"></i>
+            <input type="tel" name="telefone" id="id_telefone" value="{{ form.telefone.value|default:'' }}" maxlength="15"
+                   inputmode="tel" autocomplete="tel" placeholder="(00) 00000-0000"
+                   class="form-control {% if form.telefone.errors %}is-invalid{% endif %}"
+                   {% if form.telefone.errors %}aria-invalid="true" aria-describedby="telefoneErrors"{% endif %}>
+          </div>
+          {% if form.telefone.errors %}<div class="invalid-feedback d-block" id="telefoneErrors">{{ form.telefone.errors }}</div>{% endif %}
+        </div>
+      </div>
+    </section>
+
+    {# ---------- Somente leitura ---------- #}
+    <section class="fl-form-section">
+      <h2 class="fl-form-section-title d-flex align-items-center gap-2">
+        Dados da conta <span class="status-badge status-outro has-icon"><i class="bi bi-lock" aria-hidden="true"></i> Somente leitura</span>
+      </h2>
+      <div class="row g-3">
+        <div class="col-md-7">
+          <label for="edtEmailDisplay" class="form-label">E-mail</label>
+          <input type="text" id="edtEmailDisplay" class="form-control" value="{{ usuario.email|default:'Não informado' }}" readonly disabled>
+        </div>
+        <div class="col-md-5">
+          <label for="edtCpfDisplay" class="form-label">CPF</label>
+          <input type="text" id="edtCpfDisplay" class="form-control cpf-format" value="{{ usuario.cpf|default:'Não informado' }}" readonly disabled>
+        </div>
+      </div>
+      <p class="form-text mt-2 mb-0"><i class="bi bi-shield-lock" aria-hidden="true"></i> Por segurança, CPF e e-mail não podem ser alterados por esta tela.</p>
+    </section>
+
+    <div class="fl-form-actions">
+      <a href="{% url 'usuario_meu_perfil' %}" class="btn btn-secondary-custom">Cancelar</a>
+      <button type="submit" class="btn btn-primary" id="edtSubmitBtn">
+        <i class="bi bi-check2-circle" aria-hidden="true"></i> Salvar alterações
+      </button>
+    </div>
+  </form>
+</div>
+{% endwith %}
 {% endblock %}
