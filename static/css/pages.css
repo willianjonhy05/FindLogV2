@@ -1722,3 +1722,70 @@
 }
 .fl-card-footer.fl-form-actions { margin-top: 0; }
 .detail-list.detail-list-stack { grid-template-columns: 1fr; }
+
+/* ---------- 6.8 Dashboard administrativo -------------------------------- */
+.dash-stack { display: flex; flex-direction: column; gap: var(--space-5); min-width: 0; }
+
+.dash-stat-meta {
+  margin: var(--space-1) 0 0;
+  color: var(--color-text-subtle);
+  font-size: var(--text-xs);
+}
+
+/* Barra empilhada de status dos itens */
+.dash-status-bar {
+  display: flex;
+  gap: 3px;
+  height: 12px;
+  margin-bottom: var(--space-5);
+  overflow: hidden;
+  border-radius: var(--radius-pill);
+  background: var(--color-surface-muted);
+}
+.dash-status-bar > span { flex-basis: 0; min-width: 6px; }
+
+.dash-status-bar .is-perdido,    .dash-dot.is-perdido    { background: var(--status-perdido-fg); }
+.dash-status-bar .is-encontrado, .dash-dot.is-encontrado { background: var(--status-encontrado-fg); }
+.dash-status-bar .is-devolvido,  .dash-dot.is-devolvido  { background: var(--status-devolvido-fg); }
+.dash-status-bar .is-outro,      .dash-dot.is-outro      { background: var(--slate-400); }
+.dash-status-bar .is-arquivado,  .dash-dot.is-arquivado  { background: var(--slate-300); }
+
+.dash-status-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 160px), 1fr));
+  gap: var(--space-2) var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-sm);
+}
+.dash-status-list li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+}
+.dash-status-label { flex: 1; color: var(--color-text-muted); }
+.dash-status-list .text-subtle { font-size: var(--text-xs); }
+.dash-dot { width: 10px; height: 10px; flex-shrink: 0; border-radius: 50%; }
+
+/* Lista compacta de totais (coluna lateral) */
+.dash-totals { margin: 0; padding: var(--space-2); list-style: none; }
+.dash-totals a {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  color: var(--color-text);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  text-decoration: none;
+  transition: background var(--duration-fast) var(--ease);
+}
+.dash-totals a:hover { background: var(--color-surface-muted); }
+.dash-totals a > span:nth-child(2) { flex: 1; }
+.dash-totals strong { font-family: var(--font-display); font-size: var(--text-lg); }
+.dash-totals .fl-stat-icon { width: 36px; height: 36px; font-size: 1rem; border-radius: var(--radius-sm); }

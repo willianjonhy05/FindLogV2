@@ -1,7 +1,7 @@
 from django.contrib import messages
 from django.contrib.auth import update_session_auth_hash
 from django.core.exceptions import ValidationError
-from django.db.models import ProtectedError, Q
+from django.db.models import Count, ProtectedError, Q
 from django.shortcuts import get_object_or_404, redirect, render
 
 from ..decorators import superuser_required
@@ -38,13 +38,54 @@ from ..utils import (
 
 @superuser_required
 def dashboard_adm(request):
+    total_itens = Item.objects.count()
+
+    # Distribuição de itens por status (uma única consulta agregada).
+    contagem_itens = {
+        linha["status"]: linha["total"]
+        for linha in Item.objects.order_by().values("status").annotate(total=Count("pk"))
+    }
+    estilos_status_item = {
+        Item.StatusItem.PERDIDO: "perdido",
+        Item.StatusItem.ENCONTRADO: "encontrado",
+        Item.StatusItem.DEVOLVIDO: "devolvido",
+        Item.StatusItem.OUTRO: "outro",
+        Item.StatusItem.ARQUIVADO: "arquivado",
+    }
+    itens_por_status = [
+        {
+            "rotulo": status.label,
+            "estilo": estilos_status_item[status],
+            "total": contagem_itens.get(status.value, 0),
+            "percentual": round(contagem_itens.get(status.value, 0) * 100 / total_itens) if total_itens else 0,
+        }
+        for status in Item.StatusItem
+    ]
+    total_devolvidos = contagem_itens.get(Item.StatusItem.DEVOLVIDO.value, 0)
+
+    status_reiv = Reivindicacao.StatusReivindicacao
+    contagem_reiv = Reivindicacao.objects.aggregate(
+        total=Count("pk"),
+        pendentes=Count("pk", filter=Q(status=status_reiv.PENDENTE)),
+        em_analise=Count("pk", filter=Q(status=status_reiv.EM_ANALISE)),
+    )
+
     context = {
         "total_instituicoes": Instituicao.objects.count(),
         "total_categorias": Categoria.objects.count(),
         "total_usuarios": Perfil.objects.count(),
         "total_salas": Sala.objects.count(),
-        "total_itens": Item.objects.count(),
+        "total_itens": total_itens,
         "total_contatos": Contato.objects.count(),
+        "total_devolvidos": total_devolvidos,
+        "taxa_devolucao": round(total_devolvidos * 100 / total_itens) if total_itens else 0,
+        "itens_por_status": itens_por_status,
+        "total_reivindicacoes": contagem_reiv["total"],
+        "reivindicacoes_pendentes": contagem_reiv["pendentes"],
+        "reivindicacoes_em_analise": contagem_reiv["em_analise"],
+        "reivindicacoes_abertas": contagem_reiv["pendentes"] + contagem_reiv["em_analise"],
+        "ultimos_itens": Item.objects.select_related("categoria", "instituicao").order_by("-data_registro")[:5],
+        "ultimas_reivindicacoes": Reivindicacao.objects.select_related("item", "autor").order_by("-data")[:5],
     }
     return render(request, "adm/dashboard.html", context)
 
